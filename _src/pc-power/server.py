@@ -198,6 +198,8 @@ class WebHandler(Handler):
             return self._static("manifest.webmanifest", "application/manifest+json")
         if self.path == "/icon.svg":
             return self._static("icon.svg", "image/svg+xml")
+        if self.path == "/apple-touch-icon.png":
+            return self._static("apple-touch-icon.png", "image/png")
         if self.path == "/api/state":
             cfg = load_config()
             return self._json(200, {

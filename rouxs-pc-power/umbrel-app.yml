@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-pc-power
 name: PC Power
 tagline: Bật và tắt PC Windows trong mạng nhà
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.1.1
 category: networking
-version: "0.1.0"
+version: "0.1.1"
 port: 2987
 description: >-
   Hai nút Bật / Tắt cho một máy Windows trong mạng LAN.
@@ -27,7 +27,7 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Bản đầu tiên.
+  Icon mới (nút nguồn neon), thêm icon PNG cho màn hình chính iPhone.
 dependencies: []
 path: ""
 defaultUsername: ""
