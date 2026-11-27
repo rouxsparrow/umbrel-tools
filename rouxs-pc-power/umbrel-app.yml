@@ -2,7 +2,7 @@ manifestVersion: 1
 id: rouxs-pc-power
 name: PC Power
 tagline: Bật và tắt PC Windows trong mạng nhà
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-app-store/main/_src/pc-power/static/icon.svg
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg
 category: networking
 version: "0.1.0"
 port: 2987
@@ -20,11 +20,11 @@ description: >-
   Cài đặt (MAC, IP, user SSH) nhập trong app, lưu trên Umbrel, không nằm trong repo.
   PC cần bật Wake-on-LAN trong BIOS/driver và cài OpenSSH Server.
 developer: rouxsparrow
-website: https://github.com/rouxsparrow/umbrel-app-store
+website: https://github.com/rouxsparrow/umbrel-tools
 submitter: rouxsparrow
-submission: https://github.com/rouxsparrow/umbrel-app-store
-repo: https://github.com/rouxsparrow/umbrel-app-store
-support: https://github.com/rouxsparrow/umbrel-app-store/issues
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/rouxsparrow/umbrel-tools
+support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
   Bản đầu tiên.

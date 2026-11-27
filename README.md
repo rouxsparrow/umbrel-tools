@@ -7,7 +7,7 @@ Community app store cá nhân cho umbrelOS.
 App Store → nút `⋯` góc trên phải → **Community App Stores** → dán:
 
 ```
-https://github.com/rouxsparrow/umbrel-app-store
+https://github.com/rouxsparrow/umbrel-tools
 ```
 
 ## Apps
