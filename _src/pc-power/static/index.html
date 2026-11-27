@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PC Power">
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>PC Power</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
+    --on: #16a34a; --off: #9ca3af; --accent: #2563eb; --danger: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111318; --card: #1b1e25; --text: #eef0f3; --muted: #9aa1ad; --line: #2a2e37; --off: #5b6170; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: max(20px, env(safe-area-inset-top)) 16px 32px;
+  }
+  main { max-width: 440px; margin: 0 auto; display: grid; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  .status { display: flex; align-items: center; gap: 14px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--off); flex: none; transition: background .3s; }
+  .dot.on { background: var(--on); box-shadow: 0 0 0 6px color-mix(in srgb, var(--on) 20%, transparent); }
+  .dot.busy { animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity: .35; } }
+  h1 { font-size: 22px; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 14px; padding: 16px 12px; cursor: pointer;
+    background: var(--line); color: var(--text);
+  }
+  button.primary { background: var(--accent); color: #fff; }
+  button.danger { background: var(--danger); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { padding: 10px 12px; font-size: 14px; font-weight: 500; }
+  #msg { min-height: 22px; font-size: 14px; margin-top: 14px; color: var(--muted); }
+  #msg.err { color: var(--danger); }
+  details summary { cursor: pointer; font-weight: 600; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "›"; float: right; transition: transform .2s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
+  input {
+    width: 100%; font: inherit; padding: 11px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  }
+  .row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+  textarea {
+    width: 100%; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: none; height: 78px;
+  }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <div>
+        <h1 id="name">PC</h1>
+        <div class="sub" id="state">Đang kiểm tra…</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="primary" id="wake" disabled>⚡ Bật</button>
+      <button class="danger" id="shutdown" disabled>⏻ Tắt</button>
+    </div>
+    <div id="msg"></div>
+  </section>
+
+  <details class="card" id="settings">
+    <summary>⚙️ Cài đặt</summary>
+    <form id="form">
+      <label for="f-name">Tên hiển thị</label>
+      <input id="f-name" name="name" placeholder="PC">
+      <label for="f-mac">MAC card mạng của PC (để bật)</label>
+      <input id="f-mac" name="mac" placeholder="AA-BB-CC-DD-EE-FF" autocapitalize="characters">
+      <label for="f-ip">IP của PC</label>
+      <input id="f-ip" name="ip" placeholder="192.168.0.20" inputmode="decimal">
+      <div class="row">
+        <div>
+          <label for="f-user">User SSH (để tắt)</label>
+          <input id="f-user" name="ssh_user" placeholder="ten-user-windows" autocapitalize="off" autocorrect="off">
+        </div>
+        <div>
+          <label for="f-port">Cổng</label>
+          <input id="f-port" name="ssh_port" inputmode="numeric" placeholder="22">
+        </div>
+      </div>
+      <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
+    </form>
+
+    <label for="pubkey">Public key của app (dán vào PC để nút Tắt chạy được)</label>
+    <textarea id="pubkey" readonly></textarea>
+    <p class="hint">Trên PC, thêm dòng này vào <code>C:\ProgramData\ssh\administrators_authorized_keys</code>.</p>
+    <div class="btns">
+      <button class="small" type="button" id="copy">Copy key</button>
+      <button class="small" type="button" id="test">Thử SSH</button>
+      <button class="small" type="button" id="forget">Quên key của PC</button>
+    </div>
+  </details>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null, busy = false, pollTimer = null;
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-PC-Power": "1" },
+    body: JSON.stringify(body),
+  };
+  const res = await fetch("api/" + path, opts);
+  const data = await res.json().catch(() => ({ error: "Phản hồi không hợp lệ" }));
+  if (!res.ok) throw new Error(data.error || "Lỗi " + res.status);
+  return data;
+}
+
+function say(text, isErr = false) {
+  $("msg").textContent = text;
+  $("msg").className = isErr ? "err" : "";
+}
+
+function render() {
+  if (!state) return;
+  const c = state.config;
+  $("name").textContent = c.name || "PC";
+  $("dot").className = "dot" + (state.online ? " on" : "") + (busy ? " busy" : "");
+  $("state").textContent = !state.configured
+    ? "Chưa cài đặt: mở ⚙️ bên dưới"
+    : state.online ? "Đang bật · " + c.ip : "Đang tắt hoặc ngủ · " + c.ip;
+  $("wake").disabled = busy || !c.mac || state.online;
+  $("shutdown").disabled = busy || !state.online || !c.ssh_user;
+  $("pubkey").value = state.public_key;
+  if (!state.configured) $("settings").open = true;
+}
+
+function fillForm() {
+  const c = state.config;
+  $("f-name").value = c.name; $("f-mac").value = c.mac; $("f-ip").value = c.ip;
+  $("f-user").value = c.ssh_user; $("f-port").value = c.ssh_port;
+}
+
+async function refresh() {
+  try { state = await api("state"); render(); }
+  catch (e) { $("state").textContent = "Không lấy được trạng thái"; }
+}
+
+// Sau khi bấm Bật/Tắt: hỏi trạng thái dày hơn đến khi đổi (tối đa ~2 phút)
+function watchFor(wantOnline) {
+  busy = true; render();
+  let tries = 0;
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async () => {
+    await refresh();
+    if (state.online === wantOnline || ++tries > 40) {
+      clearInterval(pollTimer); busy = false; render();
+      say(state.online === wantOnline
+        ? (wantOnline ? "PC đã bật ✅" : "PC đã tắt ✅")
+        : "Chưa thấy PC đổi trạng thái. Kiểm tra lại máy nhé.", state.online !== wantOnline);
+      pollTimer = setInterval(refresh, 10000);
+    }
+  }, 3000);
+}
+
+async function act(fn, okWatch) {
+  try { const r = await fn(); say(r.message || "Xong"); if (okWatch !== undefined) watchFor(okWatch); }
+  catch (e) { say(e.message, true); }
+}
+
+$("wake").onclick = () => act(() => api("wake", {}), true);
+$("shutdown").onclick = () => {
+  if (confirm("Tắt " + (state.config.name || "PC") + " ngay bây giờ?")) act(() => api("shutdown", {}), false);
+};
+$("test").onclick = () => act(() => api("test-ssh", {}));
+$("forget").onclick = () => act(() => api("forget-host-key", {}));
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("pubkey").value); say("Đã copy key"); }
+  catch { $("pubkey").select(); say("Chọn sẵn rồi, bấm Copy nhé"); }
+};
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  await act(async () => { const r = await api("config", body); state.config = r.config; await refresh(); return { message: "Đã lưu" }; });
+};
+
+refresh().then(() => { fillForm(); pollTimer = setInterval(refresh, 10000); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

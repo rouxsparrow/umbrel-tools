@@ -1,0 +1,34 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # <app-id>_<service>_1; app_proxy bắt đăng nhập Umbrel trước khi vào app
+      APP_HOST: rouxs-pc-power_web_1
+      APP_PORT: 8080
+
+  web:
+    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.1.0
+    restart: on-failure
+    init: true
+    user: "1000:1000"
+    command: ["web"]
+    environment:
+      DATA_DIR: /data
+      # Gói Wake-on-LAN do container "waker" (mạng host) gửi hộ
+      WAKER_URL: http://$GATEWAY_IP:47821/wake
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+
+  waker:
+    # Broadcast không ra được khỏi mạng Docker thường, nên helper này chạy ở mạng host.
+    # Chỉ nghe trên IP gateway nội bộ của Umbrel (không lộ ra LAN), chỉ nhận lệnh gửi magic packet.
+    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.1.0
+    restart: on-failure
+    init: true
+    user: "1000:1000"
+    network_mode: host
+    command: ["waker"]
+    environment:
+      BIND: $GATEWAY_IP
+      PORT: "47821"

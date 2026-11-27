@@ -1,0 +1,34 @@
+manifestVersion: 1
+id: rouxs-pc-power
+name: PC Power
+tagline: Bật và tắt PC Windows trong mạng nhà
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-app-store/main/_src/pc-power/static/icon.svg
+category: networking
+version: "0.1.0"
+port: 2987
+description: >-
+  Hai nút Bật / Tắt cho một máy Windows trong mạng LAN.
+
+
+  - Bật: gửi Wake-on-LAN (magic packet) tới MAC của PC.
+
+  - Tắt: SSH vào PC bằng key do app tự tạo, chạy "shutdown /s /t 0".
+
+  - Trạng thái: kiểm tra các cổng RDP/SMB/SSH của PC.
+
+
+  Cài đặt (MAC, IP, user SSH) nhập trong app, lưu trên Umbrel, không nằm trong repo.
+  PC cần bật Wake-on-LAN trong BIOS/driver và cài OpenSSH Server.
+developer: rouxsparrow
+website: https://github.com/rouxsparrow/umbrel-app-store
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-app-store
+repo: https://github.com/rouxsparrow/umbrel-app-store
+support: https://github.com/rouxsparrow/umbrel-app-store/issues
+gallery: []
+releaseNotes: >-
+  Bản đầu tiên.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
