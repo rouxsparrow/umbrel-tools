@@ -1,6 +1,6 @@
 {
-  "name": "PC Power",
-  "short_name": "PC Power",
+  "name": "Umbrel Tools",
+  "short_name": "Umbrel Tools",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#111318",

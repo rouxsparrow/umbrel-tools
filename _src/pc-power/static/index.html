@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="PC Power">
+<meta name="apple-mobile-web-app-title" content="Umbrel Tools">
 <meta name="theme-color" content="#111318">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>PC Power</title>
+<title>Umbrel Tools</title>
 <style>
   :root {
     --bg: #f4f5f7; --card: #fff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
@@ -61,6 +61,16 @@
   .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
   code { font-size: 12px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--text); }
+  .check input { width: auto; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  #mmsg { min-height: 20px; font-size: 14px; margin-top: 10px; color: var(--muted); }
+  #mmsg.err { color: var(--danger); }
+  pre#mlog {
+    font: 11px/1.45 ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 10px 0 0;
+  }
 </style>
 </head>
 <body>
@@ -78,6 +88,34 @@
       <button class="danger" id="shutdown" disabled>⏻ Tắt</button>
     </div>
     <div id="msg"></div>
+  </section>
+
+  <section class="card" id="move">
+    <h2>🎬 Chuyển phim sang PC</h2>
+    <div class="sub" id="mstate">Đang kiểm tra…</div>
+    <div class="btns"><button class="primary small" type="button" id="mrun">Chuyển ngay</button></div>
+    <div id="mmsg"></div>
+    <details>
+      <summary style="margin-top:12px">Cài đặt chuyển phim</summary>
+      <form id="mform">
+        <label class="check"><input type="checkbox" name="move_enabled" id="m-enabled"> Tự động chuyển</label>
+        <div class="row3">
+          <div><label for="m-time">Giờ chạy mỗi ngày</label><input id="m-time" name="move_time" type="time"></div>
+          <div><label for="m-gb">Hoặc khi vượt (GB)</label><input id="m-gb" name="move_threshold_gb" inputmode="numeric" placeholder="0 = tắt"></div>
+          <div><label for="m-age">Chờ file yên (phút)</label><input id="m-age" name="move_min_age_min" inputmode="numeric"></div>
+        </div>
+        <label for="m-movies">Phim lẻ (Downloads/movies) → thư mục trên PC</label>
+        <input id="m-movies" name="dest_movies" placeholder="D:\Movies" autocapitalize="off" autocorrect="off">
+        <label for="m-shows">Phim bộ (Downloads/shows) → thư mục trên PC</label>
+        <input id="m-shows" name="dest_shows" placeholder="D:\Shows" autocapitalize="off" autocorrect="off">
+        <p class="hint">PC đang tắt thì app tự bật, chuyển xong tự tắt lại. PC đang bật thì để nguyên. Chỉ xoá bản trên Umbrel khi kích thước trên PC khớp.</p>
+        <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
+      </form>
+    </details>
+    <details>
+      <summary style="margin-top:12px">Nhật ký</summary>
+      <pre id="mlog">(trống)</pre>
+    </details>
   </section>
 
   <details class="card" id="settings">
@@ -197,7 +235,53 @@ $("form").onsubmit = async (e) => {
   await act(async () => { const r = await api("config", body); state.config = r.config; await refresh(); return { message: "Đã lưu" }; });
 };
 
-refresh().then(() => { fillForm(); pollTimer = setInterval(refresh, 10000); });
+// ----- Chuyển phim -----
+let move = null, moveTimer = null;
+function fmtBytes(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function sayMove(text, isErr = false) { $("mmsg").textContent = text; $("mmsg").className = isErr ? "err" : ""; }
+function renderMove() {
+  if (!move) return;
+  const p = move.pending, lr = move.last_run;
+  let txt = !move.downloads_mounted ? "Không thấy thư mục Downloads"
+    : move.running ? move.phase || "Đang chạy…"
+    : `Chờ chuyển: ${p.count} file · ${fmtBytes(p.bytes)}`;
+  if (!move.running && lr) {
+    const f = lr.finished;  // "2026-11-28T21:35:08" -> "28/11 21:35"
+    txt += ` · Lần trước: ${f.slice(8, 10)}/${f.slice(5, 7)} ${f.slice(11, 16)} ${lr.ok ? "✅" : "⚠️"} ${lr.summary}`;
+  }
+  $("mstate").textContent = txt;
+  $("mrun").disabled = move.running || !move.downloads_mounted;
+  const log = $("mlog"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.textContent = move.log.length ? move.log.join("\n") : "(trống)";
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+async function refreshMove() {
+  try { move = await api("move"); renderMove(); } catch (e) { $("mstate").textContent = "Không lấy được trạng thái"; }
+  clearTimeout(moveTimer); moveTimer = setTimeout(refreshMove, move && move.running ? 2000 : 15000);
+}
+function fillMoveForm() {
+  const c = state.config;
+  $("m-enabled").checked = !!c.move_enabled; $("m-time").value = c.move_time;
+  $("m-gb").value = c.move_threshold_gb; $("m-age").value = c.move_min_age_min;
+  $("m-movies").value = c.dest_movies; $("m-shows").value = c.dest_shows;
+}
+$("mrun").onclick = async () => {
+  try { const r = await api("move/run", {}); sayMove(r.message); refreshMove(); } catch (e) { sayMove(e.message, true); }
+};
+$("mform").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  body.move_enabled = $("m-enabled").checked;
+  try { const r = await api("move/config", body); state.config = r.config; fillMoveForm(); sayMove("Đã lưu"); }
+  catch (err) { sayMove(err.message, true); }
+};
+
+refresh().then(() => { fillForm(); fillMoveForm(); pollTimer = setInterval(refresh, 10000); });
+refreshMove();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>

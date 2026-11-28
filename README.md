@@ -12,13 +12,20 @@ https://github.com/rouxsparrow/umbrel-tools
 
 ## Apps
 
-### PC Power (`rouxs-pc-power`)
+### Umbrel Tools (`rouxs-pc-power`, trước là PC Power)
 
-Hai nút **Bật / Tắt** cho một máy Windows trong mạng LAN, kèm đèn trạng thái.
+Hai nút **Bật / Tắt** cho một máy Windows trong mạng LAN, kèm đèn trạng thái, và tự chuyển phim đã tải sang PC.
+(App id giữ `rouxs-pc-power` để cập nhật tại chỗ, không phải cài lại và mất key SSH.)
 
 - **Bật:** Wake-on-LAN. Container `waker` chạy ở mạng host (broadcast không ra khỏi mạng Docker thường), chỉ nghe trên IP gateway nội bộ của Umbrel.
 - **Tắt:** SSH vào PC bằng key app tự tạo (`/data/id_ed25519`), chạy `shutdown /s /t 0`.
 - **Trạng thái:** thử kết nối cổng 3389 / 445 / 22 của PC.
+- **Chuyển phim (0.2.0):** theo giờ hẹn mỗi ngày hoặc khi phim chờ chuyển vượt ngưỡng GB, chuyển các file
+  trong `Downloads/movies` (Radarr) và `Downloads/shows` (Sonarr) đã nằm yên ≥ N phút sang thư mục trên PC
+  (mặc định `D:\Movies`, `D:\Shows`), giữ nguyên cấu trúc thư mục. Tạo thư mục bằng PowerShell (đường dẫn
+  gửi dạng base64), chép bằng `scp -s` (SFTP, không qua shell nên tên có dấu/khoảng trắng/ngoặc vuông vẫn ổn),
+  hỏi lại kích thước trên PC, khớp mới xoá bản trên Umbrel. PC đang tắt thì tự bật rồi tắt lại; đang bật thì để nguyên.
+  Nhật ký ở `data/move-log.txt` và trong app.
 - Vào app phải đăng nhập Umbrel (app_proxy).
 - MAC, IP, user SSH nhập trong app, lưu ở `app-data/rouxs-pc-power/data/config.json` trên Umbrel. Repo không chứa thông tin cá nhân.
 

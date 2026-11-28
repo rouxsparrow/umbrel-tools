@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""PC Power: bật/tắt một máy Windows trong mạng nhà từ Umbrel.
+"""Umbrel Tools (trước là PC Power): bật/tắt một máy Windows trong mạng nhà từ Umbrel,
+và tự chuyển phim đã tải (Radarr/Sonarr) từ Umbrel sang PC qua SSH.
 
 Hai chế độ chạy (cùng một file, cùng một image):
 
@@ -12,6 +13,7 @@ Hai chế độ chạy (cùng một file, cùng một image):
 Chỉ dùng thư viện chuẩn của Python. Cần `ssh` và `ssh-keygen` cho nút Tắt.
 Cấu hình (MAC, IP, user SSH) lưu ở DATA_DIR/config.json, không nằm trong repo.
 """
+import base64
 import ipaddress
 import json
 import os
@@ -20,7 +22,9 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -34,7 +38,21 @@ MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
 USER_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 STATUS_PORTS = (3389, 445, 22)  # RDP, SMB, SSH: một cổng trả lời là PC đang bật
 
-DEFAULT_CONFIG = {"name": "PC", "mac": "", "ip": "", "ssh_user": "", "ssh_port": 22}
+DOWNLOADS_DIR = Path(os.environ.get("DOWNLOADS_DIR", "/downloads"))
+MOVE_LOG = DATA_DIR / "move-log.txt"
+WIN_PATH_RE = re.compile(r'^[A-Za-z]:\\[^"*?<>|:]*$')
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+DEFAULT_CONFIG = {
+    "name": "PC", "mac": "", "ip": "", "ssh_user": "", "ssh_port": 22,
+    # Chuyển phim sang PC
+    "move_enabled": False,
+    "move_time": "03:00",          # chạy mỗi ngày giờ này (giờ của Umbrel)
+    "move_threshold_gb": 0,        # >0: chạy luôn khi phim chờ chuyển vượt ngưỡng
+    "move_min_age_min": 60,        # chỉ chuyển file đã nằm yên ít nhất chừng này phút
+    "dest_movies": "D:\\Movies",
+    "dest_shows": "D:\\Shows",
+}
 _config_lock = threading.Lock()
 
 
@@ -93,11 +111,42 @@ def validate_config(data: dict) -> dict:
     return {"name": name, "mac": mac.upper(), "ip": ip, "ssh_user": user, "ssh_port": port}
 
 
-def save_config(cfg: dict) -> None:
+def validate_move_config(data: dict) -> dict:
+    errors = []
+    out = {"move_enabled": bool(data.get("move_enabled"))}
+    t = str(data.get("move_time", "03:00")).strip()
+    if not TIME_RE.match(t):
+        errors.append("Giờ chạy phải dạng HH:MM, ví dụ 03:00")
+    out["move_time"] = t
+    for key, label, lo, hi in (("move_threshold_gb", "Ngưỡng GB", 0, 100000),
+                               ("move_min_age_min", "Số phút chờ", 5, 10080)):
+        try:
+            out[key] = int(data.get(key, DEFAULT_CONFIG[key]))
+            if not lo <= out[key] <= hi:
+                raise ValueError
+        except (TypeError, ValueError):
+            errors.append(f"{label} phải là số từ {lo} đến {hi}")
+    for key, label in (("dest_movies", "Thư mục phim lẻ"), ("dest_shows", "Thư mục phim bộ")):
+        v = str(data.get(key, "")).strip().replace("/", "\\").rstrip("\\")
+        if len(v) == 2:  # "D:" -> "D:\"
+            v += "\\"
+        if not WIN_PATH_RE.match(v) or ".." in v.split("\\"):
+            errors.append(f"{label} phải là đường dẫn Windows, ví dụ D:\\Movies")
+        out[key] = v
+    if errors:
+        raise ValueError("; ".join(errors))
+    return out
+
+
+def save_config(cfg: dict) -> dict:
+    """Gộp các khóa mới vào cấu hình hiện có rồi ghi file."""
+    merged = load_config()
+    merged.update(cfg)
     with _config_lock:
         tmp = CONFIG_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(cfg, indent=2))
+        tmp.write_text(json.dumps(merged, indent=2))
         tmp.replace(CONFIG_FILE)
+    return merged
 
 
 # ---------- SSH ----------
@@ -116,27 +165,32 @@ def public_key() -> str:
     return pub.read_text().strip() if pub.exists() else ""
 
 
+def ssh_opts() -> list:
+    return [
+        "-i", str(KEY_FILE),
+        "-o", "BatchMode=yes",
+        "-o", "IdentitiesOnly=yes",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
+        "-o", "ConnectTimeout=5",
+        "-o", "ServerAliveInterval=15",
+    ]
+
+
 def run_ssh(cfg: dict, command: str, timeout: int = 15) -> subprocess.CompletedProcess:
     if not (cfg["ip"] and cfg["ssh_user"]):
         raise ValueError("Chưa nhập IP và user SSH trong Cài đặt")
     return subprocess.run(
-        [
-            "ssh", "-i", str(KEY_FILE),
-            "-o", "BatchMode=yes",
-            "-o", "IdentitiesOnly=yes",
-            "-o", "StrictHostKeyChecking=accept-new",
-            "-o", f"UserKnownHostsFile={KNOWN_HOSTS}",
-            "-o", "ConnectTimeout=5",
-            "-p", str(cfg["ssh_port"]),
-            f"{cfg['ssh_user']}@{cfg['ip']}",
-            command,
-        ],
+        ["ssh", *ssh_opts(), "-p", str(cfg["ssh_port"]), f"{cfg['ssh_user']}@{cfg['ip']}", command],
         capture_output=True, text=True, timeout=timeout,
     )
 
 
 def ssh_error_message(result: subprocess.CompletedProcess) -> str:
     err = (result.stderr or result.stdout or "").strip()
+    if "CLIXML" in err:  # lỗi PowerShell dạng XML: chỉ lấy các dòng Error
+        lines = re.findall(r'<S S="Error">(.*?)</S>', err)
+        err = " ".join(x.replace("_x000D__x000A_", " ").strip() for x in lines).strip() or err
     if "Permission denied" in err:
         return "PC từ chối key. Kiểm tra đã dán public key vào administrators_authorized_keys chưa."
     if "Connection refused" in err:
@@ -162,10 +216,291 @@ def is_online(ip: str) -> bool:
     return False
 
 
+# ---------- Chuyển phim sang PC ----------
+#
+# Mỗi lần chạy:
+#   1. Gom các file trong DOWNLOADS_DIR/movies và /shows đã nằm yên >= move_min_age_min phút.
+#   2. PC đang tắt thì Wake-on-LAN rồi đợi SSH (tối đa ~4 phút).
+#   3. Tạo thư mục trên PC (PowerShell, đường dẫn gửi dạng base64 nên tên có dấu/khoảng trắng
+#      /ngoặc vuông không bị shell hiểu sai), rồi scp từng file (giao thức SFTP, không qua shell).
+#   4. Hỏi lại kích thước từng file trên PC; khớp thì mới xoá bản trên Umbrel.
+#   5. Chỉ tắt PC nếu lúc bắt đầu PC đang tắt.
+
+SKIP_SUFFIXES = (".part", ".partial", ".partial~", ".!qb", ".tmp")
+MAX_LOG_LINES = 300
+
+
+class Mover:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.running = False
+        self.phase = ""
+        self.last_run = None        # {"started", "finished", "ok", "summary"}
+        self.last_auto_try = 0.0    # chống chạy lại liên tục khi lỗi (ngưỡng GB)
+        self.last_daily = ""        # ngày đã chạy theo giờ hẹn
+        self.log_lines = []
+        if MOVE_LOG.exists():
+            try:
+                self.log_lines = MOVE_LOG.read_text(encoding="utf-8").splitlines()[-MAX_LOG_LINES:]
+            except OSError:
+                pass
+
+    # ----- log -----
+    def log(self, text: str) -> None:
+        line = f"{datetime.now():%d/%m %H:%M:%S}  {text}"
+        print("[move]", line, flush=True)
+        self.log_lines.append(line)
+        self.log_lines = self.log_lines[-MAX_LOG_LINES:]
+        try:
+            MOVE_LOG.write_text("\n".join(self.log_lines) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+
+    # ----- tìm file -----
+    @staticmethod
+    def sources(cfg: dict) -> list:
+        return [(DOWNLOADS_DIR / "movies", cfg["dest_movies"]),
+                (DOWNLOADS_DIR / "shows", cfg["dest_shows"])]
+
+    def pending(self, cfg: dict) -> list:
+        """[(local Path, win dest dir, rel parts, size)] cho các file đủ cũ."""
+        cutoff = time.time() - cfg["move_min_age_min"] * 60
+        out = []
+        for src, dest in self.sources(cfg):
+            if not src.is_dir():
+                continue
+            for root, dirs, files in os.walk(src):
+                dirs[:] = [d for d in dirs if not d.startswith(".")]
+                for name in files:
+                    if name.startswith(".") or name.lower().endswith(SKIP_SUFFIXES):
+                        continue
+                    p = Path(root) / name
+                    try:
+                        st = p.stat()
+                    except OSError:
+                        continue
+                    if st.st_mtime > cutoff:
+                        continue
+                    out.append((p, dest, p.relative_to(src).parts, st.st_size))
+        return out
+
+    def summary(self, cfg: dict) -> dict:
+        files = self.pending(cfg)
+        return {"count": len(files), "bytes": sum(f[3] for f in files)}
+
+    # ----- PowerShell trên PC -----
+    @staticmethod
+    def _ps(cfg: dict, script: str, timeout: int = 60) -> subprocess.CompletedProcess:
+        enc = base64.b64encode(script.encode("utf-16-le")).decode()
+        return run_ssh(cfg, f"powershell -NoProfile -NonInteractive -EncodedCommand {enc}", timeout=timeout)
+
+    @staticmethod
+    def _b64_list(paths: list) -> str:
+        return ",".join("'%s'" % base64.b64encode(p.encode("utf-8")).decode() for p in paths)
+
+    @staticmethod
+    def _chunks(paths: list, limit: int = 1400) -> list:
+        # cmd.exe giới hạn dòng lệnh ~8191 ký tự; base64 UTF-16 phình ~2.7 lần
+        chunks, cur, size = [], [], 0
+        for p in paths:
+            n = len(p.encode("utf-8")) * 4 // 3 + 4
+            if cur and size + n > limit:
+                chunks.append(cur)
+                cur, size = [], 0
+            cur.append(p)
+            size += n
+        if cur:
+            chunks.append(cur)
+        return chunks
+
+    _DECODE = "%{[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_))}"
+
+    def remote_mkdirs(self, cfg: dict, dirs: list) -> None:
+        for chunk in self._chunks(sorted(set(dirs))):
+            script = ("$ErrorActionPreference='Stop';"
+                      f"@({self._b64_list(chunk)}) | {self._DECODE} | "
+                      "%{ [void][IO.Directory]::CreateDirectory($_) };'OK'")
+            r = self._ps(cfg, script)
+            if r.returncode != 0 or "OK" not in r.stdout:
+                raise RuntimeError("Không tạo được thư mục trên PC: " + ssh_error_message(r))
+
+    def remote_sizes(self, cfg: dict, paths: list) -> dict:
+        sizes = {}
+        for chunk in self._chunks(paths):
+            script = (f"@({self._b64_list(chunk)}) | {self._DECODE} | "
+                      "%{ $f = New-Object IO.FileInfo $_; if ($f.Exists) { $f.Length } else { -1 } }")
+            r = self._ps(cfg, script)
+            nums = [int(x) for x in r.stdout.split() if x.lstrip("-").isdigit()]
+            if r.returncode != 0 or len(nums) != len(chunk):
+                raise RuntimeError("Không đọc được kích thước file trên PC: " + ssh_error_message(r))
+            sizes.update(zip(chunk, nums))
+        return sizes
+
+    @staticmethod
+    def win_join(root: str, parts) -> str:
+        return root.rstrip("\\") + "\\" + "\\".join(parts)
+
+    def scp(self, cfg: dict, local: Path, win_path: str) -> subprocess.CompletedProcess:
+        # "/D:/Movies/..." là cách sftp-server của Windows OpenSSH nhận ổ đĩa
+        remote = "/" + win_path.replace("\\", "/")
+        return subprocess.run(
+            ["scp", "-s", "-q", *ssh_opts(), "-P", str(cfg["ssh_port"]),
+             str(local), f"{cfg['ssh_user']}@{cfg['ip']}:{remote}"],
+            capture_output=True, text=True, timeout=6 * 3600,
+        )
+
+    # ----- PC bật/tắt -----
+    def ensure_pc_on(self, cfg: dict) -> bool:
+        """Trả về True nếu PC đang bật sẵn từ trước."""
+        if run_ssh(cfg, "hostname", timeout=15).returncode == 0:
+            return True
+        if not cfg["mac"]:
+            raise RuntimeError("PC đang tắt và chưa nhập MAC để bật")
+        self.phase = "Đang bật PC"
+        self.log("PC đang tắt → gửi Wake-on-LAN")
+        wake(cfg["mac"])
+        deadline = time.time() + 240
+        while time.time() < deadline:
+            time.sleep(10)
+            try:
+                if run_ssh(cfg, "hostname", timeout=15).returncode == 0:
+                    self.log("PC đã lên, SSH ok")
+                    time.sleep(20)  # cho Windows khởi động xong dịch vụ
+                    return False
+            except subprocess.TimeoutExpired:
+                pass
+        raise RuntimeError("Đã gửi lệnh bật nhưng sau 4 phút PC vẫn chưa nhận SSH")
+
+    # ----- chạy -----
+    def start(self, reason: str) -> bool:
+        if not self.lock.acquire(blocking=False):
+            return False
+        self.running = True
+        threading.Thread(target=self._run, args=(reason,), daemon=True).start()
+        return True
+
+    def _run(self, reason: str) -> None:
+        started = datetime.now()
+        ok, summary, was_on = False, "", True
+        try:
+            cfg = load_config()
+            if not (cfg["ip"] and cfg["ssh_user"]):
+                raise RuntimeError("Chưa nhập IP và user SSH trong Cài đặt")
+            files = self.pending(cfg)
+            self.log(f"Bắt đầu ({reason}): {len(files)} file, {fmt_bytes(sum(f[3] for f in files))}")
+            if not files:
+                ok, summary = True, "Không có file nào cần chuyển"
+                self.log(summary)
+                return
+            was_on = self.ensure_pc_on(cfg)
+
+            self.phase = "Đang tạo thư mục trên PC"
+            plan = [(p, self.win_join(dest, parts), size) for p, dest, parts, size in files]
+            self.remote_mkdirs(cfg, [w.rsplit("\\", 1)[0] for _, w, _ in plan])
+
+            moved, moved_bytes, failed = 0, 0, 0
+            for i, (local, win, size) in enumerate(plan, 1):
+                self.phase = f"Đang chuyển {i}/{len(plan)}: {local.name}"
+                self.log(f"→ {win} ({fmt_bytes(size)})")
+                r = self.scp(cfg, local, win)
+                if r.returncode != 0:
+                    failed += 1
+                    self.log(f"  ✗ lỗi scp: {ssh_error_message(r)}")
+                    continue
+                remote = self.remote_sizes(cfg, [win]).get(win, -1)
+                try:
+                    local_size = local.stat().st_size
+                except OSError:
+                    local_size = -2
+                if remote != local_size:
+                    failed += 1
+                    self.log(f"  ✗ kích thước không khớp (Umbrel {local_size}, PC {remote}), giữ lại bản trên Umbrel")
+                    continue
+                local.unlink()
+                moved += 1
+                moved_bytes += size
+                self.log("  ✓ đã kiểm tra kích thước, xoá bản trên Umbrel")
+            self._prune_empty_dirs(cfg)
+            ok = failed == 0
+            summary = f"Đã chuyển {moved} file ({fmt_bytes(moved_bytes)})" + (f", lỗi {failed} file" if failed else "")
+            self.log(summary)
+        except subprocess.TimeoutExpired:
+            summary = "SSH/scp quá thời gian chờ"
+            self.log("✗ " + summary)
+        except Exception as exc:  # noqa: BLE001
+            summary = str(exc)
+            self.log("✗ " + summary)
+        finally:
+            try:
+                if not was_on:
+                    self.phase = "Đang tắt PC"
+                    cfg = load_config()
+                    r = run_ssh(cfg, "shutdown /s /t 60", timeout=15)
+                    self.log("Lúc đầu PC tắt → đã ra lệnh tắt (sau 60 giây)" if r.returncode == 0
+                             else "✗ Không tắt được PC: " + ssh_error_message(r))
+                elif reason != "bấm tay":
+                    self.log("PC đang bật sẵn từ trước → để nguyên, không tắt")
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"✗ Lỗi khi tắt PC: {exc}")
+            self.last_run = {"started": started.isoformat(timespec="seconds"),
+                             "finished": datetime.now().isoformat(timespec="seconds"),
+                             "ok": ok, "summary": summary}
+            self.phase = ""
+            self.running = False
+            self.lock.release()
+
+    @staticmethod
+    def _prune_empty_dirs(cfg: dict) -> None:
+        """Xoá thư mục rỗng bên trong movies/ và shows/ (giữ lại chính 2 thư mục gốc)."""
+        for src, _ in Mover.sources(cfg):
+            if not src.is_dir():
+                continue
+            for root, dirs, files in os.walk(src, topdown=False):
+                if Path(root) == src:
+                    continue
+                try:
+                    if not any(Path(root).iterdir()):
+                        Path(root).rmdir()
+                except OSError:
+                    pass
+
+    # ----- lịch -----
+    def scheduler(self) -> None:
+        while True:
+            time.sleep(30)
+            try:
+                cfg = load_config()
+                if not cfg["move_enabled"] or self.running:
+                    continue
+                now = datetime.now()
+                today = now.strftime("%Y-%m-%d")
+                if now.strftime("%H:%M") == cfg["move_time"] and self.last_daily != today:
+                    self.last_daily = today
+                    self.start("theo lịch " + cfg["move_time"])
+                    continue
+                if cfg["move_threshold_gb"] > 0 and time.time() - self.last_auto_try > 3600:
+                    if self.summary(cfg)["bytes"] >= cfg["move_threshold_gb"] * 1024 ** 3:
+                        self.last_auto_try = time.time()
+                        self.start(f"vượt ngưỡng {cfg['move_threshold_gb']} GB")
+            except Exception as exc:  # noqa: BLE001
+                print("[move] scheduler:", exc, flush=True)
+
+
+def fmt_bytes(n: int) -> str:
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n} B"
+
+
+MOVER = None  # khởi tạo trong main() (web)
+
+
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "PCPower/0.1"
+    server_version = "UmbrelTools/0.2"
 
     def log_message(self, fmt, *args):  # gọn log
         sys.stderr.write("%s %s\n" % (self.command, self.path))
@@ -208,6 +543,16 @@ class WebHandler(Handler):
                 "public_key": public_key(),
                 "configured": bool(cfg["mac"] and cfg["ip"]),
             })
+        if self.path == "/api/move":
+            cfg = load_config()
+            return self._json(200, {
+                "running": MOVER.running,
+                "phase": MOVER.phase,
+                "last_run": MOVER.last_run,
+                "pending": MOVER.summary(cfg),
+                "downloads_mounted": DOWNLOADS_DIR.is_dir(),
+                "log": MOVER.log_lines[-80:],
+            })
         self._json(404, {"error": "Không tìm thấy"})
 
     def do_POST(self):
@@ -219,9 +564,15 @@ class WebHandler(Handler):
             data = self._read_json()
             cfg = load_config()
             if self.path == "/api/config":
-                new_cfg = validate_config(data)
-                save_config(new_cfg)
+                new_cfg = save_config(validate_config(data))
                 return self._json(200, {"ok": True, "config": new_cfg})
+            if self.path == "/api/move/config":
+                new_cfg = save_config(validate_move_config(data))
+                return self._json(200, {"ok": True, "config": new_cfg, "message": "Đã lưu"})
+            if self.path == "/api/move/run":
+                if not MOVER.start("bấm tay"):
+                    raise ValueError("Đang chuyển rồi, đợi xong nhé")
+                return self._json(200, {"ok": True, "message": "Bắt đầu chuyển…"})
             if self.path == "/api/wake":
                 if not cfg["mac"]:
                     raise ValueError("Chưa nhập MAC trong Cài đặt")
@@ -296,13 +647,16 @@ def main() -> None:
     if mode == "web":
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         ensure_key()
+        global MOVER
+        MOVER = Mover()
+        threading.Thread(target=MOVER.scheduler, daemon=True).start()
         host, port, handler = "0.0.0.0", int(os.environ.get("PORT", "8080")), WebHandler
     elif mode == "waker":
         host = os.environ.get("BIND", "127.0.0.1")
         port, handler = int(os.environ.get("PORT", "47821")), WakerHandler
     else:
         sys.exit(f"Chế độ không hợp lệ: {mode} (dùng 'web' hoặc 'waker')")
-    print(f"PC Power {mode} chạy ở {host}:{port}", flush=True)
+    print(f"Umbrel Tools {mode} chạy ở {host}:{port}", flush=True)
     ThreadingHTTPServer((host, port), handler).serve_forever()
 
 

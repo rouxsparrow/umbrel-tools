@@ -1,13 +1,13 @@
 manifestVersion: 1
 id: rouxs-pc-power
-name: PC Power
-tagline: Bật và tắt PC Windows trong mạng nhà
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.1.1
+name: Umbrel Tools
+tagline: Bật/tắt PC Windows và tự chuyển phim sang PC
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.2.0
 category: networking
-version: "0.1.1"
+version: "0.2.0"
 port: 2987
 description: >-
-  Hai nút Bật / Tắt cho một máy Windows trong mạng LAN.
+  Bộ công cụ nhỏ cho Umbrel: bật/tắt một máy Windows trong mạng LAN và tự chuyển phim đã tải sang PC.
 
 
   - Bật: gửi Wake-on-LAN (magic packet) tới MAC của PC.
@@ -15,6 +15,10 @@ description: >-
   - Tắt: SSH vào PC bằng key do app tự tạo, chạy "shutdown /s /t 0".
 
   - Trạng thái: kiểm tra các cổng RDP/SMB/SSH của PC.
+
+  - Chuyển phim: theo giờ hẹn hoặc khi vượt ngưỡng GB, chuyển phim trong Downloads/movies và
+  Downloads/shows (Radarr/Sonarr) sang PC qua SSH, kiểm tra kích thước rồi mới xoá bản trên Umbrel.
+  PC đang tắt thì tự bật rồi tắt lại.
 
 
   Cài đặt (MAC, IP, user SSH) nhập trong app, lưu trên Umbrel, không nằm trong repo.
@@ -27,7 +31,8 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Icon mới (nút nguồn neon), thêm icon PNG cho màn hình chính iPhone.
+  Đổi tên thành Umbrel Tools. Thêm tính năng tự chuyển phim từ Downloads sang PC qua SSH
+  (theo lịch hoặc theo ngưỡng GB, tự bật/tắt PC, nhật ký trong app).
 dependencies: []
 path: ""
 defaultUsername: ""
