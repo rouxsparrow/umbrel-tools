@@ -64,7 +64,17 @@
   h2 { font-size: 17px; margin: 0 0 4px; }
   .check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--text); }
   .check input { width: auto; }
-  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .conds { display: grid; gap: 8px; margin-top: 6px; }
+  .conds.off { opacity: .45; pointer-events: none; }
+  .cond { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+  .cond.on { border-color: var(--accent); }
+  .cond > label.check { margin: 0; font-weight: 600; }
+  .cond .opts { display: none; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 0 28px; font-size: 14px; color: var(--muted); }
+  .cond.on .opts { display: flex; }
+  .opts input { width: auto; padding: 7px 9px; }
+  .opts input.num { width: 70px; text-align: center; }
+  .inline { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-top: 14px; }
+  .inline input { width: 70px; text-align: center; padding: 7px 9px; }
   #mmsg { min-height: 20px; font-size: 14px; margin-top: 10px; color: var(--muted); }
   #mmsg.err { color: var(--danger); }
   pre#mlog {
@@ -98,12 +108,28 @@
     <details>
       <summary style="margin-top:12px">Cài đặt chuyển phim</summary>
       <form id="mform">
-        <label class="check"><input type="checkbox" name="move_enabled" id="m-enabled"> Tự động chuyển</label>
-        <div class="row3">
-          <div><label for="m-time">Giờ chạy mỗi ngày</label><input id="m-time" name="move_time" type="time"></div>
-          <div><label for="m-gb">Hoặc khi vượt (GB)</label><input id="m-gb" name="move_threshold_gb" inputmode="numeric" placeholder="0 = tắt"></div>
-          <div><label for="m-age">Chờ file yên (phút)</label><input id="m-age" name="move_min_age_min" inputmode="numeric"></div>
+        <label class="check"><input type="checkbox" id="m-enabled"> Tự động chuyển</label>
+        <label>Chuyển khi (chọn một hoặc nhiều, điều kiện nào tới trước thì chạy)</label>
+        <div class="conds" id="m-conds">
+          <div class="cond" data-cond="m-sched">
+            <label class="check"><input type="checkbox" id="m-sched"> 🗓 Theo lịch</label>
+            <div class="opts">
+              Mỗi <input class="num" id="m-days" name="move_every_days" inputmode="numeric"> ngày, lúc
+              <input id="m-time" name="move_time" type="time">
+            </div>
+          </div>
+          <div class="cond" data-cond="m-thr">
+            <label class="check"><input type="checkbox" id="m-thr"> 📦 Khi phim chờ chuyển vượt dung lượng</label>
+            <div class="opts">
+              Từ <input class="num" id="m-gb" name="move_threshold_gb" inputmode="numeric"> GB trở lên
+            </div>
+          </div>
+          <div class="cond" data-cond="m-pcon">
+            <label class="check"><input type="checkbox" id="m-pcon"> 💻 Khi thấy PC đang bật sẵn</label>
+            <div class="opts">Chuyển lúc anh đang dùng PC, không tự bật hay tắt PC.</div>
+          </div>
         </div>
+        <div class="inline">Chỉ chuyển file đã nằm yên <input id="m-age" name="move_min_age_min" inputmode="numeric"> phút</div>
         <label for="m-movies">Phim lẻ (Downloads/movies) → thư mục trên PC</label>
         <input id="m-movies" name="dest_movies" placeholder="D:\Movies" autocapitalize="off" autocorrect="off">
         <label for="m-shows">Phim bộ (Downloads/shows) → thư mục trên PC</label>
@@ -248,7 +274,7 @@ function renderMove() {
   const p = move.pending, lr = move.last_run;
   let txt = !move.downloads_mounted ? "Không thấy thư mục Downloads"
     : move.running ? move.phase || "Đang chạy…"
-    : `Chờ chuyển: ${p.count} file · ${fmtBytes(p.bytes)}`;
+    : `Chờ chuyển: ${p.count} file · ${fmtBytes(p.bytes)}` + (move.next_schedule ? ` · Lịch kế tiếp: ${move.next_schedule}` : "");
   if (!move.running && lr) {
     const f = lr.finished;  // "2026-11-28T21:35:08" -> "28/11 21:35"
     txt += ` · Lần trước: ${f.slice(8, 10)}/${f.slice(5, 7)} ${f.slice(11, 16)} ${lr.ok ? "✅" : "⚠️"} ${lr.summary}`;
@@ -263,12 +289,21 @@ async function refreshMove() {
   try { move = await api("move"); renderMove(); } catch (e) { $("mstate").textContent = "Không lấy được trạng thái"; }
   clearTimeout(moveTimer); moveTimer = setTimeout(refreshMove, move && move.running ? 2000 : 15000);
 }
+const COND_KEYS = { "m-sched": "move_on_schedule", "m-thr": "move_on_threshold", "m-pcon": "move_when_pc_on" };
+function syncConds() {
+  document.querySelectorAll(".cond").forEach((el) => el.classList.toggle("on", $(el.dataset.cond).checked));
+  $("m-conds").classList.toggle("off", !$("m-enabled").checked);
+}
 function fillMoveForm() {
   const c = state.config;
-  $("m-enabled").checked = !!c.move_enabled; $("m-time").value = c.move_time;
+  $("m-enabled").checked = !!c.move_enabled;
+  for (const [id, key] of Object.entries(COND_KEYS)) $(id).checked = !!c[key];
+  $("m-days").value = c.move_every_days; $("m-time").value = c.move_time;
   $("m-gb").value = c.move_threshold_gb; $("m-age").value = c.move_min_age_min;
   $("m-movies").value = c.dest_movies; $("m-shows").value = c.dest_shows;
+  syncConds();
 }
+["m-enabled", ...Object.keys(COND_KEYS)].forEach((id) => $(id).addEventListener("change", syncConds));
 $("mrun").onclick = async () => {
   try { const r = await api("move/run", {}); sayMove(r.message); refreshMove(); } catch (e) { sayMove(e.message, true); }
 };
@@ -276,6 +311,7 @@ $("mform").onsubmit = async (e) => {
   e.preventDefault();
   const body = Object.fromEntries(new FormData(e.target));
   body.move_enabled = $("m-enabled").checked;
+  for (const [id, key] of Object.entries(COND_KEYS)) body[key] = $(id).checked;
   try { const r = await api("move/config", body); state.config = r.config; fillMoveForm(); sayMove("Đã lưu"); }
   catch (err) { sayMove(err.message, true); }
 };

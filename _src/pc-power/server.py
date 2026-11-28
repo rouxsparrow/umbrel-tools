@@ -43,12 +43,19 @@ MOVE_LOG = DATA_DIR / "move-log.txt"
 WIN_PATH_RE = re.compile(r'^[A-Za-z]:\\[^"*?<>|:]*$')
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
+MOVE_STATE = DATA_DIR / "move-state.json"  # ngày chạy theo lịch gần nhất (giữ qua khởi động lại)
+
 DEFAULT_CONFIG = {
     "name": "PC", "mac": "", "ip": "", "ssh_user": "", "ssh_port": 22,
     # Chuyển phim sang PC
-    "move_enabled": False,
-    "move_time": "03:00",          # chạy mỗi ngày giờ này (giờ của Umbrel)
-    "move_threshold_gb": 0,        # >0: chạy luôn khi phim chờ chuyển vượt ngưỡng
+    "move_enabled": False,         # công tắc tổng "Tự động chuyển"
+    # Điều kiện (chọn nhiều, cái nào tới trước thì chạy):
+    "move_on_schedule": True,      # theo lịch: mỗi move_every_days ngày, lúc move_time
+    "move_every_days": 1,
+    "move_time": "03:00",          # giờ của Umbrel
+    "move_on_threshold": False,    # khi phim chờ chuyển vượt move_threshold_gb
+    "move_threshold_gb": 50,
+    "move_when_pc_on": False,      # khi thấy PC đang bật sẵn (không bật PC, không tắt PC)
     "move_min_age_min": 60,        # chỉ chuyển file đã nằm yên ít nhất chừng này phút
     "dest_movies": "D:\\Movies",
     "dest_shows": "D:\\Shows",
@@ -78,7 +85,13 @@ def load_config() -> dict:
         cfg = dict(DEFAULT_CONFIG)
         if CONFIG_FILE.exists():
             try:
-                cfg.update(json.loads(CONFIG_FILE.read_text()))
+                saved = json.loads(CONFIG_FILE.read_text())
+                cfg.update(saved)
+                # bản 0.2.0 chưa có move_on_threshold: ngưỡng > 0 nghĩa là đang bật
+                if "move_on_threshold" not in saved and saved.get("move_threshold_gb"):
+                    cfg["move_on_threshold"] = True
+                if not cfg["move_threshold_gb"]:  # 0.2.0 dùng 0 = tắt
+                    cfg["move_threshold_gb"] = DEFAULT_CONFIG["move_threshold_gb"]
             except (OSError, ValueError):
                 pass
         return cfg
@@ -113,12 +126,17 @@ def validate_config(data: dict) -> dict:
 
 def validate_move_config(data: dict) -> dict:
     errors = []
-    out = {"move_enabled": bool(data.get("move_enabled"))}
+    def flag(key):
+        v = data.get(key, DEFAULT_CONFIG[key])
+        return v if isinstance(v, bool) else str(v).lower() in ("1", "true", "on", "yes")
+
+    out = {k: flag(k) for k in ("move_enabled", "move_on_schedule", "move_on_threshold", "move_when_pc_on")}
     t = str(data.get("move_time", "03:00")).strip()
     if not TIME_RE.match(t):
         errors.append("Giờ chạy phải dạng HH:MM, ví dụ 03:00")
     out["move_time"] = t
-    for key, label, lo, hi in (("move_threshold_gb", "Ngưỡng GB", 0, 100000),
+    for key, label, lo, hi in (("move_every_days", "Số ngày", 1, 365),
+                               ("move_threshold_gb", "Ngưỡng GB", 1, 100000),
                                ("move_min_age_min", "Số phút chờ", 5, 10080)):
         try:
             out[key] = int(data.get(key, DEFAULT_CONFIG[key]))
@@ -133,6 +151,8 @@ def validate_move_config(data: dict) -> dict:
         if not WIN_PATH_RE.match(v) or ".." in v.split("\\"):
             errors.append(f"{label} phải là đường dẫn Windows, ví dụ D:\\Movies")
         out[key] = v
+    if out["move_enabled"] and not (out["move_on_schedule"] or out["move_on_threshold"] or out["move_when_pc_on"]):
+        errors.append("Bật Tự động chuyển thì phải chọn ít nhất một điều kiện")
     if errors:
         raise ValueError("; ".join(errors))
     return out
@@ -236,8 +256,12 @@ class Mover:
         self.running = False
         self.phase = ""
         self.last_run = None        # {"started", "finished", "ok", "summary"}
-        self.last_auto_try = 0.0    # chống chạy lại liên tục khi lỗi (ngưỡng GB)
-        self.last_daily = ""        # ngày đã chạy theo giờ hẹn
+        self.last_auto_try = 0.0    # chống chạy lại liên tục (ngưỡng GB / PC đang bật)
+        self.last_scheduled = ""    # "YYYY-MM-DD" lần chạy theo lịch gần nhất
+        try:
+            self.last_scheduled = json.loads(MOVE_STATE.read_text()).get("last_scheduled", "")
+        except (OSError, ValueError):
+            pass
         self.log_lines = []
         if MOVE_LOG.exists():
             try:
@@ -465,6 +489,34 @@ class Mover:
                     pass
 
     # ----- lịch -----
+    def schedule_due(self, cfg: dict, now: datetime) -> bool:
+        if now.strftime("%H:%M") != cfg["move_time"]:
+            return False
+        today = now.date()
+        if not self.last_scheduled:
+            return True
+        try:
+            last = datetime.strptime(self.last_scheduled, "%Y-%m-%d").date()
+        except ValueError:
+            return True
+        return (today - last).days >= cfg["move_every_days"]
+
+    def next_schedule(self, cfg: dict) -> str:
+        """Lần chạy theo lịch kế tiếp, dạng 'dd/mm HH:MM' (để hiện trên UI)."""
+        now = datetime.now()
+        hh, mm = map(int, cfg["move_time"].split(":"))
+        cand = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if cand <= now:  # giờ hôm nay đã qua -> ngày mai
+            cand = datetime.fromordinal(cand.toordinal() + 1).replace(hour=hh, minute=mm)
+        if self.last_scheduled:
+            try:
+                last = datetime.strptime(self.last_scheduled, "%Y-%m-%d")
+                earliest = datetime.fromordinal(last.toordinal() + cfg["move_every_days"]).replace(hour=hh, minute=mm)
+                cand = max(cand, earliest)
+            except ValueError:
+                pass
+        return cand.strftime("%d/%m %H:%M")
+
     def scheduler(self) -> None:
         while True:
             time.sleep(30)
@@ -473,15 +525,29 @@ class Mover:
                 if not cfg["move_enabled"] or self.running:
                     continue
                 now = datetime.now()
-                today = now.strftime("%Y-%m-%d")
-                if now.strftime("%H:%M") == cfg["move_time"] and self.last_daily != today:
-                    self.last_daily = today
-                    self.start("theo lịch " + cfg["move_time"])
+                if cfg["move_on_schedule"] and self.schedule_due(cfg, now):
+                    self.last_scheduled = now.strftime("%Y-%m-%d")
+                    try:
+                        MOVE_STATE.write_text(json.dumps({"last_scheduled": self.last_scheduled}))
+                    except OSError:
+                        pass
+                    every = cfg["move_every_days"]
+                    self.start(f"theo lịch {cfg['move_time']}" + (f", mỗi {every} ngày" if every > 1 else ""))
                     continue
-                if cfg["move_threshold_gb"] > 0 and time.time() - self.last_auto_try > 3600:
-                    if self.summary(cfg)["bytes"] >= cfg["move_threshold_gb"] * 1024 ** 3:
-                        self.last_auto_try = time.time()
-                        self.start(f"vượt ngưỡng {cfg['move_threshold_gb']} GB")
+                # Hai điều kiện dưới chỉ chạy khi có file chờ, và cách lần thử trước ít nhất 1 giờ
+                if time.time() - self.last_auto_try < 3600:
+                    continue
+                if not (cfg["move_on_threshold"] or cfg["move_when_pc_on"]):
+                    continue
+                pend = self.summary(cfg)
+                if not pend["count"]:
+                    continue
+                if cfg["move_on_threshold"] and pend["bytes"] >= cfg["move_threshold_gb"] * 1024 ** 3:
+                    self.last_auto_try = time.time()
+                    self.start(f"vượt ngưỡng {cfg['move_threshold_gb']} GB")
+                elif cfg["move_when_pc_on"] and is_online(cfg["ip"]):
+                    self.last_auto_try = time.time()
+                    self.start("PC đang bật sẵn")
             except Exception as exc:  # noqa: BLE001
                 print("[move] scheduler:", exc, flush=True)
 
@@ -549,6 +615,7 @@ class WebHandler(Handler):
                 "running": MOVER.running,
                 "phase": MOVER.phase,
                 "last_run": MOVER.last_run,
+                "next_schedule": MOVER.next_schedule(cfg) if cfg["move_enabled"] and cfg["move_on_schedule"] else None,
                 "pending": MOVER.summary(cfg),
                 "downloads_mounted": DOWNLOADS_DIR.is_dir(),
                 "log": MOVER.log_lines[-80:],
