@@ -100,6 +100,21 @@
     <div id="msg"></div>
   </section>
 
+  <section class="card" id="power">
+    <h2>⏰ Hẹn giờ bật PC</h2>
+    <div class="sub" id="pstate">Đang kiểm tra…</div>
+    <form id="pform">
+      <label class="check"><input type="checkbox" id="p-enabled"> Bật hẹn giờ</label>
+      <div class="inline" id="p-opts">
+        Mỗi ngày bật lúc <input id="p-time" name="power_on_time" type="time" style="width:auto">
+        tắt sau <input id="p-min" name="power_off_after_min" inputmode="numeric"> phút
+      </div>
+      <p class="hint">Dùng để PC bật đủ lâu cho Umbrel Backups (chạy mỗi giờ) ghi được vào share trên PC, nên để từ 65 phút trở lên. PC đang bật sẵn lúc tới giờ thì để nguyên, không tắt. Tới giờ tắt mà đang chuyển phim thì đợi chuyển xong; có người đang đăng nhập dùng PC thì không tắt. Nhật ký ở mục Chuyển phim.</p>
+      <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
+    </form>
+    <div id="pmsg" class="hint"></div>
+  </section>
+
   <section class="card" id="move">
     <h2>🎬 Chuyển phim sang PC</h2>
     <div class="sub" id="mstate">Đang kiểm tra…</div>
@@ -316,8 +331,40 @@ $("mform").onsubmit = async (e) => {
   catch (err) { sayMove(err.message, true); }
 };
 
-refresh().then(() => { fillForm(); fillMoveForm(); pollTimer = setInterval(refresh, 10000); });
+// ----- Hẹn giờ bật PC -----
+let power = null, powerTimer = null;
+function renderPower() {
+  if (!power) return;
+  const on = $("p-enabled").checked;
+  $("p-opts").style.opacity = on ? 1 : .45;
+  $("pstate").textContent = power.off_at ? `PC sẽ tắt lúc ${power.off_at}` + (power.next_on ? ` · Lần bật kế tiếp: ${power.next_on}` : "")
+    : power.next_on ? `Lần bật kế tiếp: ${power.next_on}` : "Đang tắt hẹn giờ";
+}
+async function refreshPower() {
+  try { power = await api("power"); renderPower(); } catch (e) { $("pstate").textContent = "Không lấy được trạng thái"; }
+  clearTimeout(powerTimer); powerTimer = setTimeout(refreshPower, 15000);
+}
+function fillPowerForm() {
+  const c = state.config;
+  $("p-enabled").checked = !!c.power_enabled;
+  $("p-time").value = c.power_on_time; $("p-min").value = c.power_off_after_min;
+  renderPower();
+}
+$("p-enabled").addEventListener("change", renderPower);
+$("pform").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  body.power_enabled = $("p-enabled").checked;
+  try {
+    const r = await api("power/config", body);
+    state.config = r.config; power = r.power; fillPowerForm();
+    $("pmsg").textContent = "Đã lưu"; $("pmsg").style.color = "";
+  } catch (err) { $("pmsg").textContent = err.message; $("pmsg").style.color = "var(--danger)"; }
+};
+
+refresh().then(() => { fillForm(); fillMoveForm(); fillPowerForm(); pollTimer = setInterval(refresh, 10000); });
 refreshMove();
+refreshPower();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>

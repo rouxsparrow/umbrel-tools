@@ -59,7 +59,12 @@ DEFAULT_CONFIG = {
     "move_min_age_min": 60,        # chỉ chuyển file đã nằm yên ít nhất chừng này phút
     "dest_movies": "D:\\Movies",
     "dest_shows": "D:\\Shows",
+    # Hẹn giờ bật PC (tính năng riêng, ví dụ để Umbrel Backups ghi được vào share trên PC)
+    "power_enabled": False,
+    "power_on_time": "03:00",      # giờ của Umbrel
+    "power_off_after_min": 65,     # tắt sau chừng này phút, tính từ giờ bật
 }
+POWER_STATE = DATA_DIR / "power-state.json"
 _config_lock = threading.Lock()
 
 
@@ -153,6 +158,25 @@ def validate_move_config(data: dict) -> dict:
         out[key] = v
     if out["move_enabled"] and not (out["move_on_schedule"] or out["move_on_threshold"] or out["move_when_pc_on"]):
         errors.append("Bật Tự động chuyển thì phải chọn ít nhất một điều kiện")
+    if errors:
+        raise ValueError("; ".join(errors))
+    return out
+
+
+def validate_power_config(data: dict) -> dict:
+    errors = []
+    v = data.get("power_enabled", False)
+    out = {"power_enabled": v if isinstance(v, bool) else str(v).lower() in ("1", "true", "on", "yes")}
+    t = str(data.get("power_on_time", "03:00")).strip()
+    if not TIME_RE.match(t):
+        errors.append("Giờ bật phải dạng HH:MM, ví dụ 03:00")
+    out["power_on_time"] = t
+    try:
+        out["power_off_after_min"] = int(data.get("power_off_after_min", 65))
+        if not 5 <= out["power_off_after_min"] <= 1440:
+            raise ValueError
+    except (TypeError, ValueError):
+        errors.append("Số phút trước khi tắt phải từ 5 đến 1440")
     if errors:
         raise ValueError("; ".join(errors))
     return out
@@ -456,7 +480,9 @@ class Mover:
             self.log("✗ " + summary)
         finally:
             try:
-                if not was_on:
+                if not was_on and POWER is not None and POWER.off_at:
+                    self.log("PC đang trong khung hẹn giờ bật → để hẹn giờ tự tắt")
+                elif not was_on:
                     self.phase = "Đang tắt PC"
                     cfg = load_config()
                     r = run_ssh(cfg, "shutdown /s /t 60", timeout=15)
@@ -560,13 +586,168 @@ def fmt_bytes(n: int) -> str:
     return f"{n} B"
 
 
+# ---------- Hẹn giờ bật PC ----------
+#
+# Mỗi ngày lúc power_on_time:
+#   - PC đang bật sẵn → để nguyên, không hẹn tắt (anh đang dùng).
+#   - PC đang tắt → Wake-on-LAN, hẹn tắt lúc power_on_time + power_off_after_min.
+# Tới giờ tắt:
+#   - Đang chuyển phim → đợi chuyển xong rồi mới tắt.
+#   - Có người đang đăng nhập dùng PC (query user báo Active) → không tắt.
+#   - SSH lỗi → thử lại sau 2 phút, tối đa 3 lần.
+# Giờ tắt lưu trong power-state.json nên app khởi động lại vẫn nhớ.
+
+class PowerScheduler:
+    OFF_RETRIES = 3
+
+    def __init__(self, mover: "Mover"):
+        self.mover = mover
+        self.busy = False
+        self.last_date = ""     # "YYYY-MM-DD" lần bật theo hẹn giờ gần nhất
+        self.off_at = 0.0       # epoch giây; 0 = không có lệnh tắt đang chờ
+        self.off_tries = 0
+        self._waiting_logged = False
+        try:
+            st = json.loads(POWER_STATE.read_text())
+            self.last_date = st.get("last_date", "")
+            self.off_at = float(st.get("off_at") or 0)
+        except (OSError, ValueError):
+            pass
+
+    def _save(self) -> None:
+        try:
+            POWER_STATE.write_text(json.dumps({"last_date": self.last_date, "off_at": self.off_at}))
+        except OSError:
+            pass
+
+    def log(self, text: str) -> None:
+        self.mover.log("⏰ " + text)
+
+    def cancel(self, why: str) -> None:
+        if self.off_at:
+            self.off_at = 0.0
+            self._save()
+            self.log(f"Huỷ lệnh tắt đang chờ ({why})")
+
+    def next_on(self, cfg: dict) -> str:
+        now = datetime.now()
+        hh, mm = map(int, cfg["power_on_time"].split(":"))
+        cand = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if cand <= now or self.last_date == now.strftime("%Y-%m-%d"):  # hôm nay đã qua giờ hoặc đã bật rồi
+            cand = datetime.fromordinal(cand.toordinal() + 1).replace(hour=hh, minute=mm)
+        return cand.strftime("%d/%m %H:%M")
+
+    def status(self, cfg: dict) -> dict:
+        return {
+            "busy": self.busy,
+            "next_on": self.next_on(cfg) if cfg["power_enabled"] else None,
+            "off_at": datetime.fromtimestamp(self.off_at).strftime("%d/%m %H:%M") if self.off_at else None,
+        }
+
+    # ----- vòng lặp -----
+    def loop(self) -> None:
+        while True:
+            time.sleep(20)
+            try:
+                self.tick(datetime.now())
+            except Exception as exc:  # noqa: BLE001
+                print("[power] tick:", exc, flush=True)
+
+    def tick(self, now: datetime) -> None:
+        if self.busy:
+            return
+        cfg = load_config()
+        today = now.strftime("%Y-%m-%d")
+        if cfg["power_enabled"] and now.strftime("%H:%M") == cfg["power_on_time"] and self.last_date != today:
+            self.last_date = today
+            self._save()
+            self.busy = True
+            threading.Thread(target=self._wake_job, args=(cfg, now.timestamp()), daemon=True).start()
+            return
+        if self.off_at and now.timestamp() >= self.off_at:
+            if self.mover.running:
+                if not self._waiting_logged:
+                    self.log("Tới giờ tắt nhưng đang chuyển phim → đợi chuyển xong rồi tắt")
+                    self._waiting_logged = True
+                return
+            self.busy = True
+            threading.Thread(target=self._off_job, daemon=True).start()
+
+    # ----- bật -----
+    def _wake_job(self, cfg: dict, started: float) -> None:
+        try:
+            if not cfg["mac"] or not cfg["ip"]:
+                self.log("✗ Tới giờ bật nhưng chưa nhập MAC/IP trong Cài đặt")
+                return
+            if is_online(cfg["ip"]):
+                self.log(f"Tới giờ bật ({cfg['power_on_time']}) nhưng PC đang bật sẵn → để nguyên, không hẹn tắt")
+                return
+            self.off_at = started + cfg["power_off_after_min"] * 60
+            self.off_tries = 0
+            self._waiting_logged = False
+            self._save()
+            off_txt = datetime.fromtimestamp(self.off_at).strftime("%H:%M")
+            self.log(f"Tới giờ bật ({cfg['power_on_time']}) → gửi Wake-on-LAN, sẽ tắt lúc {off_txt}")
+            wake(cfg["mac"])
+            deadline = time.time() + 240
+            while time.time() < deadline:
+                time.sleep(10)
+                if is_online(cfg["ip"]):
+                    self.log("PC đã lên")
+                    return
+            self.log("✗ Sau 4 phút vẫn chưa thấy PC lên (lịch tắt vẫn giữ)")
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"✗ Lỗi khi bật PC: {exc}")
+        finally:
+            self.busy = False
+
+    # ----- tắt -----
+    def _off_job(self) -> None:
+        done = True
+        try:
+            cfg = load_config()
+            if not is_online(cfg["ip"]):
+                self.log("Tới giờ tắt: PC đã tắt sẵn")
+                return
+            if not cfg["ssh_user"]:
+                self.log("✗ Tới giờ tắt nhưng chưa nhập user SSH, không tắt được")
+                return
+            q = run_ssh(cfg, "query user", timeout=20)
+            if re.search(r"\bActive\b", q.stdout or ""):
+                self.log("Tới giờ tắt nhưng có người đang đăng nhập dùng PC → để nguyên, không tắt")
+                return
+            r = run_ssh(cfg, "shutdown /s /t 60", timeout=20)
+            if r.returncode == 0:
+                self.log("Tới giờ tắt → đã ra lệnh tắt PC (sau 60 giây)")
+                return
+            raise RuntimeError(ssh_error_message(r))
+        except Exception as exc:  # noqa: BLE001
+            msg = "SSH quá thời gian chờ" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
+            self.off_tries += 1
+            if self.off_tries < self.OFF_RETRIES:
+                done = False
+                self.off_at = time.time() + 120
+                self._save()
+                self.log(f"✗ Không tắt được PC: {msg} → thử lại sau 2 phút")
+            else:
+                self.log(f"✗ Không tắt được PC sau {self.OFF_RETRIES} lần: {msg}")
+        finally:
+            if done:
+                self.off_at = 0.0
+                self.off_tries = 0
+                self._waiting_logged = False
+                self._save()
+            self.busy = False
+
+
 MOVER = None  # khởi tạo trong main() (web)
+POWER = None
 
 
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "UmbrelTools/0.2"
+    server_version = "UmbrelTools/0.3"
 
     def log_message(self, fmt, *args):  # gọn log
         sys.stderr.write("%s %s\n" % (self.command, self.path))
@@ -620,6 +801,8 @@ class WebHandler(Handler):
                 "downloads_mounted": DOWNLOADS_DIR.is_dir(),
                 "log": MOVER.log_lines[-80:],
             })
+        if self.path == "/api/power":
+            return self._json(200, POWER.status(load_config()))
         self._json(404, {"error": "Không tìm thấy"})
 
     def do_POST(self):
@@ -636,6 +819,12 @@ class WebHandler(Handler):
             if self.path == "/api/move/config":
                 new_cfg = save_config(validate_move_config(data))
                 return self._json(200, {"ok": True, "config": new_cfg, "message": "Đã lưu"})
+            if self.path == "/api/power/config":
+                new_cfg = save_config(validate_power_config(data))
+                if not new_cfg["power_enabled"]:
+                    POWER.cancel("đã tắt hẹn giờ")
+                return self._json(200, {"ok": True, "config": new_cfg, "power": POWER.status(new_cfg),
+                                        "message": "Đã lưu"})
             if self.path == "/api/move/run":
                 if not MOVER.start("bấm tay"):
                     raise ValueError("Đang chuyển rồi, đợi xong nhé")
@@ -714,9 +903,11 @@ def main() -> None:
     if mode == "web":
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         ensure_key()
-        global MOVER
+        global MOVER, POWER
         MOVER = Mover()
+        POWER = PowerScheduler(MOVER)
         threading.Thread(target=MOVER.scheduler, daemon=True).start()
+        threading.Thread(target=POWER.loop, daemon=True).start()
         host, port, handler = "0.0.0.0", int(os.environ.get("PORT", "8080")), WebHandler
     elif mode == "waker":
         host = os.environ.get("BIND", "127.0.0.1")

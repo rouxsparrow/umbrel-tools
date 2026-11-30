@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-pc-power
 name: Umbrel Tools
 tagline: Bật/tắt PC Windows và tự chuyển phim sang PC
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.2.1
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.3.0
 category: networking
-version: "0.2.1"
+version: "0.3.0"
 port: 2987
 description: >-
   Bộ công cụ nhỏ cho Umbrel: bật/tắt một máy Windows trong mạng LAN và tự chuyển phim đã tải sang PC.
@@ -20,6 +20,8 @@ description: >-
   Downloads/shows (Radarr/Sonarr) sang PC qua SSH, kiểm tra kích thước rồi mới xoá bản trên Umbrel.
   PC đang tắt thì tự bật rồi tắt lại.
 
+  - Hẹn giờ bật PC: mỗi ngày bật PC lúc X, tắt sau Y phút.
+
 
   Cài đặt (MAC, IP, user SSH) nhập trong app, lưu trên Umbrel, không nằm trong repo.
   PC cần bật Wake-on-LAN trong BIOS/driver và cài OpenSSH Server.
@@ -31,8 +33,8 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Chuyển phim: chọn nhiều điều kiện cùng lúc (theo lịch mỗi N ngày, khi vượt dung lượng,
-  khi thấy PC đang bật sẵn), hiện lịch chạy kế tiếp.
+  Thêm Hẹn giờ bật PC: mỗi ngày tự bật PC lúc X và tắt sau Y phút (ví dụ để Umbrel Backups ghi được vào PC).
+  Không tắt nếu PC đang bật sẵn, đang chuyển phim hoặc có người đang đăng nhập dùng PC.
 dependencies: []
 path: ""
 defaultUsername: ""

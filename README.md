@@ -26,6 +26,11 @@ Hai nút **Bật / Tắt** cho một máy Windows trong mạng LAN, kèm đèn t
   gửi dạng base64), chép bằng `scp -s` (SFTP, không qua shell nên tên có dấu/khoảng trắng/ngoặc vuông vẫn ổn),
   hỏi lại kích thước trên PC, khớp mới xoá bản trên Umbrel. PC đang tắt thì tự bật rồi tắt lại; đang bật thì để nguyên.
   Nhật ký ở `data/move-log.txt` và trong app.
+- **Hẹn giờ bật PC (0.3.0, tính năng riêng):** mỗi ngày bật PC lúc X, tắt sau Y phút (tính từ X). Dùng để
+  Umbrel Backups (chạy mỗi giờ) ghi được vào share trên PC, nên Y ≥ 65. PC đang bật sẵn lúc X thì để nguyên,
+  không hẹn tắt. Tới giờ tắt: đang chuyển phim thì đợi xong; `query user` thấy phiên `Active` (có người đang
+  dùng) thì không tắt; SSH lỗi thì thử lại sau 2 phút, tối đa 3 lần. Job chuyển phim không tự tắt PC khi đang
+  trong khung hẹn giờ. Giờ tắt lưu ở `data/power-state.json` (app khởi động lại vẫn nhớ). Nhật ký chung với chuyển phim (dòng có ⏰).
 - Vào app phải đăng nhập Umbrel (app_proxy).
 - MAC, IP, user SSH nhập trong app, lưu ở `app-data/rouxs-pc-power/data/config.json` trên Umbrel. Repo không chứa thông tin cá nhân.
 
