@@ -1,0 +1,36 @@
+manifestVersion: 1
+id: rouxs-cleanuparr
+name: Cleanuparr
+tagline: Tự dọn torrent treo và tìm lại phim/tập còn thiếu cho Sonarr, Radarr
+icon: https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/main/Logo/256.png
+category: media
+version: "2.11.3"
+port: 11011
+description: >-
+  Cleanuparr theo dõi hàng đợi của Sonarr/Radarr và Transmission.
+
+
+  - Queue Cleaner: torrent treo, quá chậm hoặc kẹt metadata quá số lần cho phép thì xoá,
+  đưa vào blocklist và tìm bản thay.
+
+  - Seeker: định kỳ tìm lại tập/phim còn thiếu, từng mục một để không bị indexer chặn.
+
+
+  Địa chỉ trong mạng Umbrel: Sonarr http://sonarr_server_1:8989, Radarr http://radarr_server_1:7878,
+  Transmission http://transmission_server_1:9091.
+
+
+  Đóng gói lại từ image chính thức ghcr.io/cleanuparr/cleanuparr.
+developer: Cleanuparr
+website: https://github.com/Cleanuparr/Cleanuparr
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/Cleanuparr/Cleanuparr
+support: https://github.com/Cleanuparr/Cleanuparr/issues
+gallery: []
+releaseNotes: >-
+  Bản đầu tiên trong store Rouxs, dùng Cleanuparr 2.11.3.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

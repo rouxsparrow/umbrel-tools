@@ -1,0 +1,20 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # app_proxy bắt đăng nhập Umbrel trước khi vào app
+      APP_HOST: rouxs-cleanuparr_web_1
+      APP_PORT: 11011
+
+  web:
+    image: ghcr.io/cleanuparr/cleanuparr:2.11.3@sha256:cdfeff21366be8a1018b90af9e98467f555ace2b738a5a50961546bdf673c1f5
+    restart: on-failure
+    environment:
+      PORT: "11011"
+      PUID: "1000"
+      PGID: "1000"
+      TZ: Asia/Singapore
+    volumes:
+      # Cấu hình, log và database SQLite
+      - ${APP_DATA_DIR}/data:/config

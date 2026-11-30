@@ -34,11 +34,20 @@ Chuẩn bị trên PC:
 1. Bật Wake-on-LAN (BIOS + driver card mạng).
 2. Cài OpenSSH Server, thêm public key của app (trong ⚙️ Cài đặt) vào `C:\ProgramData\ssh\administrators_authorized_keys`.
 
+### Cleanuparr (`rouxs-cleanuparr`)
+
+Đóng gói lại image chính thức [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr) (ghim tag + digest).
+Tự dọn torrent treo/chậm/kẹt metadata trong Transmission rồi bảo Sonarr/Radarr tìm bản khác (Queue Cleaner),
+và định kỳ tìm lại tập/phim còn thiếu (Seeker). Cấu hình nằm ở `app-data/rouxs-cleanuparr/data`.
+Địa chỉ trong mạng Umbrel: `sonarr_server_1:8989`, `radarr_server_1:7878`, `transmission_server_1:9091`.
+Lên bản mới: đổi tag + digest trong `rouxs-cleanuparr/docker-compose.yml` và `version` trong `umbrel-app.yml`.
+
 ## Cấu trúc
 
 ```
 umbrel-app-store.yml         # id store: "rouxs"
 rouxs-pc-power/              # manifest + docker-compose cho Umbrel
+rouxs-cleanuparr/            # Cleanuparr (image chính thức)
 _src/pc-power/               # mã nguồn + Dockerfile, build lên ghcr.io qua GitHub Actions
 ```
 
