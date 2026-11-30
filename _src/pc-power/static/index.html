@@ -26,6 +26,9 @@
   }
   main { max-width: 440px; margin: 0 auto; display: grid; gap: 16px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  #admin > summary { font-size: 17px; }
+  .sub-card { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; }
+  details.sub-card > summary { font-size: 17px; }
   .status { display: flex; align-items: center; gap: 14px; }
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--off); flex: none; transition: background .3s; }
   .dot.on { background: var(--on); box-shadow: 0 0 0 6px color-mix(in srgb, var(--on) 20%, transparent); }
@@ -100,7 +103,9 @@
     <div id="msg"></div>
   </section>
 
-  <section class="card" id="power">
+  <details class="card" id="admin">
+    <summary>🛠 Admin Tools</summary>
+  <section class="sub-card" id="power">
     <h2>⏰ Hẹn giờ bật PC</h2>
     <div class="sub" id="pstate">Đang kiểm tra…</div>
     <form id="pform">
@@ -115,7 +120,7 @@
     <div id="pmsg" class="hint"></div>
   </section>
 
-  <section class="card" id="move">
+  <section class="sub-card" id="move">
     <h2>🎬 Chuyển phim sang PC</h2>
     <div class="sub" id="mstate">Đang kiểm tra…</div>
     <div class="btns"><button class="primary small" type="button" id="mrun">Chuyển ngay</button></div>
@@ -159,7 +164,7 @@
     </details>
   </section>
 
-  <details class="card" id="settings">
+  <details class="sub-card" id="settings">
     <summary>⚙️ Cài đặt</summary>
     <form id="form">
       <label for="f-name">Tên hiển thị</label>
@@ -189,6 +194,7 @@
       <button class="small" type="button" id="test">Thử SSH</button>
       <button class="small" type="button" id="forget">Quên key của PC</button>
     </div>
+  </details>
   </details>
 </main>
 
@@ -224,7 +230,7 @@ function render() {
   $("wake").disabled = busy || !c.mac || state.online;
   $("shutdown").disabled = busy || !state.online || !c.ssh_user;
   $("pubkey").value = state.public_key;
-  if (!state.configured) $("settings").open = true;
+  if (!state.configured) { $("admin").open = true; $("settings").open = true; }
 }
 
 function fillForm() {
@@ -365,6 +371,8 @@ $("pform").onsubmit = async (e) => {
 refresh().then(() => { fillForm(); fillMoveForm(); fillPowerForm(); pollTimer = setInterval(refresh, 10000); });
 refreshMove();
 refreshPower();
+$("admin").open = localStorage.getItem("adminOpen") === "1";
+$("admin").addEventListener("toggle", () => localStorage.setItem("adminOpen", $("admin").open ? "1" : "0"));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 </script>
 </body>

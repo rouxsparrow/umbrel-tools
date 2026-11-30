@@ -31,6 +31,7 @@ Hai nút **Bật / Tắt** cho một máy Windows trong mạng LAN, kèm đèn t
   không hẹn tắt. Tới giờ tắt: đang chuyển phim thì đợi xong; `query user` thấy phiên `Active` (có người đang
   dùng) thì không tắt; SSH lỗi thì thử lại sau 2 phút, tối đa 3 lần. Job chuyển phim không tự tắt PC khi đang
   trong khung hẹn giờ. Giờ tắt lưu ở `data/power-state.json` (app khởi động lại vẫn nhớ). Nhật ký chung với chuyển phim (dòng có ⏰).
+- **Giao diện (0.3.1):** màn hình chính chỉ có Bật/Tắt; Hẹn giờ, Chuyển phim, Cài đặt nằm trong panel **Admin Tools** (mặc định thu gọn, nhớ trạng thái mở/đóng theo trình duyệt). Chỉ là ẩn cho gọn, không phải phân quyền: ai vào được app vẫn mở được panel.
 - Vào app phải đăng nhập Umbrel (app_proxy).
 - MAC, IP, user SSH nhập trong app, lưu ở `app-data/rouxs-pc-power/data/config.json` trên Umbrel. Repo không chứa thông tin cá nhân.
 
