@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-automation-tools
 name: Automation Tools
 tagline: Tác vụ tự động trên Umbrel, bắt đầu với clip → YouTube
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/automation-tools/static/icon.svg?v=0.1.0
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/automation-tools/static/icon.svg?v=0.1.1
 category: automation
-version: "0.1.0"
+version: "0.1.1"
 port: 2989
 description: >-
   Bộ tác vụ tự động nhỏ cho Umbrel. Tác vụ đầu tiên: Clip → YouTube.
@@ -32,7 +32,10 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Bản đầu: tác vụ Clip → YouTube (dò thẻ, gộp đoạn tự cắt, upload resumable, xoá sau N ngày, chạy thử).
+  Không đưa thư mục file tạm (data/tmp, nơi chứa video ghép chờ upload, có thể vài chục GB) vào Umbrel Backups.
+# File ghép tạm (vài chục GB) không cần sao lưu: mất thì app ghép lại từ thẻ
+backupIgnore:
+  - data/tmp
 dependencies: []
 path: ""
 defaultUsername: ""
