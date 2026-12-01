@@ -1,0 +1,39 @@
+manifestVersion: 1
+id: rouxs-automation-tools
+name: Automation Tools
+tagline: Tác vụ tự động trên Umbrel, bắt đầu với clip → YouTube
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/automation-tools/static/icon.svg?v=0.1.0
+category: automation
+version: "0.1.0"
+port: 2989
+description: >-
+  Bộ tác vụ tự động nhỏ cho Umbrel. Tác vụ đầu tiên: Clip → YouTube.
+
+
+  - Cắm thẻ nhớ DJI Osmo Pocket 3 vào Umbrel: app tự thấy thẻ (dò thư mục External mỗi 30 giây).
+
+  - Chỉ lấy clip quay từ ngày bắt đầu đặt trong Cài đặt; gộp các đoạn bị máy tự cắt
+  (số thứ tự liên tiếp và nối liền về thời gian) bằng ffmpeg, không encode lại.
+
+  - Upload lên YouTube (mặc định Private) với tiêu đề theo mẫu, ví dụ "CCC 29 11 2026 - 1".
+
+  - Khi YouTube xử lý xong và clip đã quay quá N ngày: xoá clip (MP4 + LRF) trên thẻ.
+
+  - Chế độ chạy thử (mặc định bật): chỉ ghi nhật ký, không upload, không xoá.
+
+
+  Cần một OAuth client (Desktop app) trên Google Cloud có bật YouTube Data API v3.
+  Client ID/secret và token lưu trên Umbrel, không nằm trong repo.
+developer: rouxsparrow
+website: https://github.com/rouxsparrow/umbrel-tools
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/rouxsparrow/umbrel-tools
+support: https://github.com/rouxsparrow/umbrel-tools/issues
+gallery: []
+releaseNotes: >-
+  Bản đầu: tác vụ Clip → YouTube (dò thẻ, gộp đoạn tự cắt, upload resumable, xoá sau N ngày, chạy thử).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

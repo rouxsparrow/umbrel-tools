@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<link rel="icon" href="icon.svg">
+<title>Automation Tools</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#16181d; --muted:#6b7280; --line:#e5e7eb;
+          --ok:#16a34a; --warn:#d97706; --err:#dc2626; --accent:#0f766e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111318; --card:#1b1e25; --text:#eef0f3; --muted:#9aa1ad; --line:#2a2e37; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         background:var(--bg); color:var(--text); padding:max(20px,env(safe-area-inset-top)) 16px 40px; }
+  main { max-width:760px; margin:0 auto; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:17px; margin:0 0 10px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  @media (max-width:560px) { .grid2 { grid-template-columns:1fr; } }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600;
+          background:var(--line); color:var(--text); white-space:nowrap; }
+  .pill.ok { background:color-mix(in srgb,var(--ok) 18%,transparent); color:var(--ok); }
+  .pill.warn { background:color-mix(in srgb,var(--warn) 18%,transparent); color:var(--warn); }
+  .pill.err { background:color-mix(in srgb,var(--err) 18%,transparent); color:var(--err); }
+  .pill.info { background:color-mix(in srgb,var(--accent) 18%,transparent); color:var(--accent); }
+  button { font:inherit; font-weight:600; border:0; border-radius:10px; padding:9px 14px; cursor:pointer;
+           background:var(--line); color:var(--text); }
+  button.primary { background:var(--accent); color:#fff; }
+  button.small { padding:5px 10px; font-size:13px; font-weight:500; }
+  button:disabled { opacity:.45; cursor:default; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  input, select, textarea { width:100%; font:inherit; padding:8px 10px; border-radius:9px;
+           border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  input[type=checkbox] { width:auto; }
+  .check { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--text); margin:0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .bar { height:6px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:6px; }
+  .bar > div { height:100%; background:var(--accent); width:0; transition:width .4s; }
+  details summary { cursor:pointer; font-weight:600; font-size:17px; }
+  #msg { min-height:20px; font-size:13px; color:var(--muted); }
+  #msg.err { color:var(--err); }
+  .ev { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .ev .t { color:var(--muted); white-space:nowrap; }
+  a { color:var(--accent); }
+  .banner { padding:10px 12px; border-radius:10px; background:color-mix(in srgb,var(--warn) 15%,transparent); font-size:14px; }
+  ol { padding-left:20px; margin:6px 0; } li { margin:3px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><h1>Automation Tools</h1><div class="sub" id="ver"></div></div>
+      <button id="scan" class="primary">Quét thẻ ngay</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Clip → YouTube</h2>
+    <div id="dry" class="banner" hidden>Đang <b>chạy thử</b>: app chỉ ghi nhật ký những gì sẽ làm, chưa upload, chưa xoá gì. Tắt "Chạy thử" trong Cài đặt khi anh đã duyệt xong.</div>
+    <div class="grid2" style="margin-top:12px">
+      <div><label>Trạng thái</label><div id="phase">…</div></div>
+      <div><label>Thẻ nhớ</label><div id="cards">…</div></div>
+      <div><label>Tài khoản Google</label><div id="google">…</div></div>
+      <div><label>Quota còn hôm nay (reset 0h giờ Thái Bình Dương)</label><div id="quota">…</div></div>
+    </div>
+    <div id="prog" hidden style="margin-top:12px">
+      <div class="row" style="justify-content:space-between"><span id="progText"></span><button class="small" id="stop">Dừng</button></div>
+      <div class="bar"><div id="progBar"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Clip</h2>
+    <div style="overflow-x:auto">
+      <table><thead><tr><th>Tiêu đề</th><th>Quay lúc</th><th>File</th><th>Trạng thái</th><th></th></tr></thead>
+      <tbody id="clips"><tr><td colspan="5" class="sub">Chưa có clip nào (chỉ xét clip quay từ ngày bắt đầu).</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <details id="authBox">
+      <summary>Kết nối tài khoản Google</summary>
+      <ol class="sub">
+        <li>Nhập Client ID + Client secret (OAuth client loại <b>Desktop app</b>) ở Cài đặt bên dưới, bấm Lưu.</li>
+        <li>Bấm <b>Mở trang đăng nhập Google</b>, chọn tài khoản có kênh YouTube, cho phép.</li>
+        <li>Trình duyệt sẽ chuyển tới <code>http://localhost/?...</code> và báo không kết nối được. Bình thường. Copy nguyên địa chỉ trên thanh địa chỉ, dán vào ô dưới, bấm Hoàn tất.</li>
+      </ol>
+      <div class="row" style="margin:10px 0"><button id="authStart">Mở trang đăng nhập Google</button>
+        <button id="authDisc" class="small">Ngắt kết nối</button></div>
+      <label>Địa chỉ http://localhost/?... sau khi cho phép</label>
+      <div class="row"><input id="authUrl" style="flex:1;min-width:200px" placeholder="http://localhost/?state=...&code=...">
+        <button id="authFinish" class="primary">Hoàn tất</button></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <details id="cfgBox">
+      <summary>Cài đặt</summary>
+      <form id="cfg" style="margin-top:12px">
+        <div class="grid2">
+          <label class="check"><input type="checkbox" name="yt_enabled"> Bật tác vụ Clip → YouTube</label>
+          <label class="check"><input type="checkbox" name="dry_run"> Chạy thử (không upload, không xoá)</label>
+          <div><label>Chỉ xử lý clip quay từ ngày</label><input type="date" name="start_date"></div>
+          <div><label>Mẫu tiêu đề ({DD} {MM} {YYYY} {HH} {mm} {n})</label><input name="title_template"></div>
+          <div><label>Chế độ hiển thị</label><select name="privacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+          <div><label>Gộp đoạn tự cắt: lệch tối đa (giây)</label><input type="number" name="merge_tolerance_s" min="0" max="30"></div>
+          <label class="check"><input type="checkbox" name="delete_enabled"> Xoá clip trên thẻ sau khi upload xong</label>
+          <div><label>…khi clip đã quay quá (ngày)</label><input type="number" name="delete_after_days" min="1"></div>
+          <div><label>Dò thẻ mỗi (giây)</label><input type="number" name="scan_interval_s" min="10"></div>
+          <div><label>Giới hạn tốc độ upload (KB/s, 0 = không giới hạn)</label><input type="number" name="upload_limit_kbps" min="0"></div>
+          <div><label>Quota/ngày</label><input type="number" name="daily_quota"></div>
+          <div><label>Unit mỗi lần upload</label><input type="number" name="insert_cost"></div>
+          <div><label>Múi giờ (log)</label><input name="timezone" placeholder="Asia/Singapore"></div>
+          <div><label>Category ID (17 = Sports)</label><input name="category_id"></div>
+          <div style="grid-column:1/-1"><label>Mô tả video</label><textarea name="description" rows="2"></textarea></div>
+          <div><label>Google OAuth Client ID</label><input name="client_id" autocomplete="off"></div>
+          <div><label>Client secret <span id="secretHint"></span></label><input name="client_secret" type="password" autocomplete="new-password" placeholder="để trống = giữ nguyên"></div>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="primary" type="submit">Lưu</button></div>
+      </form>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Nhật ký</h2>
+      <div class="row"><select id="evCat" style="width:auto"><option value="">Tất cả</option><option value="clip">Clip</option><option value="upload">Upload</option><option value="delete">Xoá</option><option value="auth">Google</option><option value="config">Cài đặt</option><option value="system">Hệ thống</option></select>
+      <a href="api/events/export">Tải log</a></div></div>
+    <div id="events" style="margin-top:8px"></div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtB = n => n > 1073741824 ? (n/1073741824).toFixed(2)+" GB" : (n/1048576).toFixed(0)+" MB";
+const fmtD = s => { s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h+":"+String(m).padStart(2,"0") : m) + ":" + String(x).padStart(2,"0"); };
+const fmtT = iso => iso ? new Date(iso).toLocaleString("vi-VN", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "";
+const STATUS = { pending:["Chờ upload","info"], uploading:["Đang upload","info"], uploaded:["Chờ YouTube xử lý","warn"],
+  processed:["Đã lên YouTube","ok"], deleted:["Đã lên YouTube · đã xoá trên thẻ","ok"], failed:["Lỗi","err"], skipped:["Bỏ qua",""] };
+let cfgLoaded = false;
+
+function say(text, err) { const m = $("#msg"); m.textContent = text || ""; m.className = err ? "err" : ""; }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+
+function fillCfg(c) {
+  const f = $("#cfg");
+  for (const el of f.elements) {
+    if (!el.name || !(el.name in c)) continue;
+    if (el.type === "checkbox") el.checked = !!c[el.name];
+    else if (el.name !== "client_secret") el.value = c[el.name];
+  }
+  $("#secretHint").textContent = c.has_secret ? "(đã lưu)" : "(chưa có)";
+}
+
+async function refresh() {
+  try {
+    const s = await api("api/state");
+    $("#ver").textContent = "v" + s.version;
+    if (!cfgLoaded) { fillCfg(s.config); cfgLoaded = true; }
+    const y = s.youtube, c = s.config;
+    $("#dry").hidden = !c.dry_run;
+    $("#phase").textContent = c.yt_enabled ? y.phase : "Đang tắt";
+    $("#cards").innerHTML = !y.external_mounted ? '<span class="pill err">Không thấy thư mục External</span>'
+      : y.cards.length ? y.cards.map(n => `<span class="pill ok">${esc(n)}</span>`).join(" ") : '<span class="pill">Chưa cắm</span>';
+    $("#google").innerHTML = s.google.connected ? `<span class="pill ok">Đã kết nối</span> ${esc(s.google.channel)}` : '<span class="pill warn">Chưa kết nối</span>';
+    $("#quota").textContent = `${y.quota_left.toLocaleString()} unit ≈ ${Math.max(0, Math.floor(y.quota_left / c.insert_cost))} video` + (y.quota_note ? " · " + y.quota_note : "");
+    if (y.progress) {
+      $("#prog").hidden = false;
+      const p = y.progress.total ? y.progress.done / y.progress.total * 100 : 0;
+      $("#progText").textContent = `${y.progress.title}: ${fmtB(y.progress.done)} / ${fmtB(y.progress.total)} (${p.toFixed(0)}%)`;
+      $("#progBar").style.width = p + "%";
+    } else $("#prog").hidden = true;
+    if (y.clips.length) {
+      $("#clips").innerHTML = y.clips.map(k => {
+        const [label, cls] = STATUS[k.status] || [k.status, ""];
+        const link = k.video_id ? ` <a href="https://youtu.be/${esc(k.video_id)}" target="_blank" rel="noopener">mở</a>` : "";
+        const act = ["pending","failed"].includes(k.status) ? `<button class="small" data-act="skip" data-key="${esc(k.key)}">Bỏ qua</button>`
+          : ["skipped","failed"].includes(k.status) ? `<button class="small" data-act="retry" data-key="${esc(k.key)}">Làm lại</button>` : "";
+        const act2 = k.status === "failed" ? `<button class="small" data-act="retry" data-key="${esc(k.key)}">Làm lại</button>` : "";
+        return `<tr><td><b>${esc(k.title)}</b>${link}${k.error ? `<div class="sub" style="color:var(--err)">${esc(k.error)}</div>` : ""}</td>
+          <td>${fmtT(k.shot)}<div class="sub">${fmtD(k.duration)} · ${fmtB(k.size)}</div></td>
+          <td class="sub">${k.files.map(esc).join("<br>")}</td>
+          <td><span class="pill ${cls}">${label}</span></td><td>${act} ${k.status === "failed" ? act2 : ""}</td></tr>`;
+      }).join("");
+    }
+  } catch (e) { say(e.message, true); }
+}
+
+async function loadEvents() {
+  try {
+    const d = await api("api/events?limit=150&cat=" + $("#evCat").value);
+    $("#events").innerHTML = d.events.map(e => {
+      const cls = {ok:"ok", warn:"warn", error:"err"}[e.level] || "";
+      return `<div class="ev"><span class="t">${fmtT(e.ts)}</span><span>${cls ? `<span class="pill ${cls}">${e.level}</span> ` : ""}${esc(e.msg)}</span></div>`;
+    }).join("") || '<div class="sub">Chưa có sự kiện.</div>';
+  } catch (e) { say(e.message, true); }
+}
+
+$("#scan").onclick = async () => { try { await api("api/scan", {}); say("Đã yêu cầu quét, đợi vài giây…"); setTimeout(() => { refresh(); loadEvents(); }, 3000); } catch (e) { say(e.message, true); } };
+$("#stop").onclick = async () => { try { await api("api/stop", {}); say("Đang dừng sau đoạn hiện tại…"); } catch (e) { say(e.message, true); } };
+$("#evCat").onchange = loadEvents;
+$("#clips").onclick = async ev => {
+  const b = ev.target.closest("button[data-act]"); if (!b) return;
+  try { await api("api/clip", {key: b.dataset.key, action: b.dataset.act}); refresh(); loadEvents(); } catch (e) { say(e.message, true); }
+};
+$("#cfg").onsubmit = async ev => {
+  ev.preventDefault();
+  const body = {};
+  for (const el of ev.target.elements) {
+    if (!el.name) continue;
+    body[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  }
+  try { const d = await api("api/config", body); fillCfg(d.config); say("Đã lưu cài đặt"); refresh(); loadEvents(); }
+  catch (e) { say(e.message, true); }
+};
+$("#authStart").onclick = async () => {
+  try { const d = await api("api/auth/start", {}); window.open(d.url, "_blank", "noopener"); say("Đã mở trang Google ở tab mới"); }
+  catch (e) { say(e.message, true); }
+};
+$("#authFinish").onclick = async () => {
+  try { const d = await api("api/auth/finish", {url: $("#authUrl").value}); $("#authUrl").value = ""; say("Đã kết nối: " + (d.channel || "")); refresh(); loadEvents(); }
+  catch (e) { say(e.message, true); }
+};
+$("#authDisc").onclick = async () => {
+  if (!confirm("Ngắt kết nối tài khoản Google? App sẽ ngừng upload tới khi kết nối lại.")) return;
+  try { await api("api/auth/disconnect", {}); refresh(); loadEvents(); } catch (e) { say(e.message, true); }
+};
+refresh(); loadEvents();
+setInterval(refresh, 5000); setInterval(loadEvents, 15000);
+</script>
+</body>
+</html>

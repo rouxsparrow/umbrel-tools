@@ -50,6 +50,30 @@ Chuẩn bị trên PC:
 1. Bật Wake-on-LAN (BIOS + driver card mạng).
 2. Cài OpenSSH Server, thêm public key của app (trong ⚙️ Cài đặt) vào `C:\ProgramData\ssh\administrators_authorized_keys`.
 
+### Automation Tools (`rouxs-automation-tools`)
+
+Các tác vụ tự động nhỏ trên Umbrel; sau này thêm tác vụ mới vào app này. Port 2989.
+
+**Tác vụ 1: Clip → YouTube (0.1.0).** Cắm thẻ nhớ DJI Osmo Pocket 3 vào Umbrel là app tự:
+
+1. Thấy thẻ: dò `${UMBREL_ROOT}/external` (bind mount `rslave` để thấy thẻ cắm sau khi app chạy) mỗi 30 giây,
+   tìm thư mục `DCIM/DJI_xxx`. Chỉ là listdir nên gần như không tốn CPU.
+2. Lấy clip `DJI_YYYYMMDDHHMMSS_NNNN_D.MP4` quay từ **ngày bắt đầu** (mặc định 29/11/2026, theo giờ trong tên file).
+   Bỏ qua `.LRF` và mọi thư mục khác trên thẻ.
+3. Gộp đoạn bị máy tự cắt: số thứ tự liên tiếp **và** giờ bắt đầu file sau = giờ bắt đầu file trước + thời lượng
+   (ffprobe), lệch ≤ 2 giây. Gộp bằng `ffmpeg -f concat -c copy` (không encode lại), kiểm tra thời lượng file gộp.
+4. Upload resumable lên YouTube (Private, category Sports), tiêu đề theo mẫu `CCC {DD} {MM} {YYYY} - {n}`,
+   n đếm theo ngày quay. Rút thẻ giữa chừng thì lần sau upload tiếp từ chỗ dở (phiên upload sống ~1 tuần).
+5. Đếm quota (1.600 unit/lần upload, 10.000/ngày, reset 0h giờ Thái Bình Dương); hết thì đợi hôm sau.
+6. Mỗi 10 phút hỏi YouTube video đã `processed` chưa. Xoá trên thẻ (MP4 + LRF) chỉ khi: video `processed`
+   (kiểm tra lại ngay trước khi xoá), clip quay quá N ngày (mặc định 7) và quay từ ngày bắt đầu trở đi.
+
+- **Chạy thử** (mặc định bật): chỉ ghi nhật ký sẽ upload/xoá gì.
+- Nhật ký: `data/events.jsonl` (module `eventlog.py` như Umbrel Tools), trạng thái clip: `data/state.json`.
+- Client ID/secret lưu `data/config.json`, refresh token `data/token.json` (quyền 600). Repo không chứa thông tin cá nhân.
+- Tạo OAuth client: xem `runbooks/youtube-oauth.md` trong repo Homelab (không nằm trong store).
+- Container chạy root để xoá được file trên thẻ exFAT; ffmpeg chạy `nice -n 19`, worker `nice 10`.
+
 ### Cleanuparr (`rouxs-cleanuparr`)
 
 Đóng gói lại image chính thức [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr) (ghim tag + digest).
@@ -64,9 +88,14 @@ Lên bản mới: đổi tag + digest trong `rouxs-cleanuparr/docker-compose.yml
 umbrel-app-store.yml         # id store: "rouxs"
 rouxs-pc-power/              # manifest + docker-compose cho Umbrel
 rouxs-cleanuparr/            # Cleanuparr (image chính thức)
+rouxs-automation-tools/      # Automation Tools: manifest + docker-compose
 _src/pc-power/               # mã nguồn + Dockerfile, build lên ghcr.io qua GitHub Actions
   server.py                  #   web/API, Wake-on-LAN, SSH, chuyển phim, hẹn giờ, theo dõi PC
   eventlog.py                #   module nhật ký (events.jsonl)
+_src/automation-tools/       # Automation Tools, build lên ghcr.io qua GitHub Actions
+  server.py                  #   web/API + worker (dò thẻ, upload, xoá)
+  clips.py                   #   tìm clip DJI, gộp đoạn tự cắt, đặt tên (không mạng)
+  youtube.py                 #   OAuth (Desktop + PKCE), upload resumable, trạng thái video
 ```
 
 Phát hành bản mới: sửa code trong `_src/pc-power`, tăng `VERSION`, đổi tag image trong `rouxs-pc-power/docker-compose.yml` và `version` trong `umbrel-app.yml`.
