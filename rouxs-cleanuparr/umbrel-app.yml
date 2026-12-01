@@ -2,7 +2,7 @@ manifestVersion: 1
 id: rouxs-cleanuparr
 name: Cleanuparr
 tagline: Tự dọn torrent treo và tìm lại phim/tập còn thiếu cho Sonarr, Radarr
-icon: https://raw.githubusercontent.com/Cleanuparr/Cleanuparr/main/Logo/256.png
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/cleanuparr/icon.svg?v=1
 category: media
 version: "2.11.3"
 port: 11011

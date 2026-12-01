@@ -29,7 +29,7 @@ import clips  # noqa: E402
 from eventlog import EventLog  # noqa: E402
 from youtube import INSERT_COST, YouTube, YouTubeError  # noqa: E402
 
-APP_VERSION = "0.1.2"
+APP_VERSION = "0.1.3"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 EXTERNAL_DIR = Path(os.environ.get("EXTERNAL_DIR", "/external"))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -648,7 +648,7 @@ class Worker:
 
 # ---------------------------------------------------------------- web
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AutomationTools/0.1.2"
+    server_version = "AutomationTools/0.1.3"
 
     def log_message(self, fmt, *args):
         pass

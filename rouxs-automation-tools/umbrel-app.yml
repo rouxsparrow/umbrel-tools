@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-automation-tools
 name: Automation Tools
 tagline: Tác vụ tự động trên Umbrel, bắt đầu với clip → YouTube
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/automation-tools/static/icon.svg?v=0.1.2
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/automation-tools/static/icon.svg?v=0.1.3
 category: automation
-version: "0.1.2"
+version: "0.1.3"
 port: 2989
 description: >-
   Bộ tác vụ tự động nhỏ cho Umbrel. Tác vụ đầu tiên: Clip → YouTube.
@@ -32,9 +32,8 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Ghi danh sách luồng (video/audio/data, codec, bitrate) của từng file gốc và file ghép vào nhật ký,
-  để biết khi ghép đã giữ/bỏ những gì. Dung lượng hiện theo GB thập phân như Finder/Windows.
-  Thư mục file tạm (data/tmp) không đưa vào Umbrel Backups.
+  Icon mới (tia sét trên nền tối). Bản 0.1.2: ghi danh sách luồng của file gốc/file ghép vào nhật ký,
+  dung lượng theo GB thập phân, thư mục file tạm (data/tmp) không đưa vào Umbrel Backups.
 # File ghép tạm (vài chục GB) không cần sao lưu: mất thì app ghép lại từ thẻ
 backupIgnore:
   - data/tmp
