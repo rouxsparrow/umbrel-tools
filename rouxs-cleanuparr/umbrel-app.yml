@@ -4,7 +4,7 @@ name: Cleanuparr
 tagline: Tự dọn torrent treo và tìm lại phim/tập còn thiếu cho Sonarr, Radarr
 icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/cleanuparr/icon.svg?v=1
 category: media
-version: "2.11.3"
+version: "2.11.3-1"
 port: 11011
 description: >-
   Cleanuparr theo dõi hàng đợi của Sonarr/Radarr và Transmission.
@@ -29,7 +29,7 @@ repo: https://github.com/Cleanuparr/Cleanuparr
 support: https://github.com/Cleanuparr/Cleanuparr/issues
 gallery: []
 releaseNotes: >-
-  Bản đầu tiên trong store Rouxs, dùng Cleanuparr 2.11.3.
+  Icon mới (cây chổi trên nền tím). Vẫn là Cleanuparr 2.11.3, image không đổi; "-1" chỉ là số bản đóng gói của store Rouxs.
 dependencies: []
 path: ""
 defaultUsername: ""
