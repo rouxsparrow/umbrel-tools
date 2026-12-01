@@ -5,7 +5,7 @@ RUN apk add --no-cache openssh-client openssh-keygen \
  && adduser -D -u 1000 -h /home/app app
 
 WORKDIR /app
-COPY server.py ./
+COPY server.py eventlog.py ./
 COPY static ./static
 
 USER 1000:1000

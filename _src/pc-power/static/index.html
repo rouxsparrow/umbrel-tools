@@ -80,10 +80,32 @@
   .inline input { width: 70px; text-align: center; padding: 7px 9px; }
   #mmsg { min-height: 20px; font-size: 14px; margin-top: 10px; color: var(--muted); }
   #mmsg.err { color: var(--danger); }
-  pre#mlog {
-    font: 11px/1.45 ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line);
-    border-radius: 10px; padding: 10px; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 10px 0 0;
-  }
+  a { color: var(--accent); }
+  @media (prefers-color-scheme: dark) { a { color: #7aa7ff; } }
+  /* ----- Nhật ký ----- */
+  .lsum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .lsum div { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+  .lsum b { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .chip { padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--bg); border: 1px solid var(--line); }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .lfilter { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin-top: 8px; }
+  .lfilter input { padding: 8px 10px; font-size: 14px; }
+  .lfilter input[type=date] { width: auto; }
+  #lerr { margin-top: 8px; }
+  #llist { margin-top: 10px; max-height: 460px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .lday { position: sticky; top: 0; background: var(--card); font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .lrow { display: grid; grid-template-columns: 58px 18px 1fr; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px; cursor: pointer; }
+  .lrow:last-child { border-bottom: 0; }
+  .lrow .t { font: 12px/1.6 ui-monospace, Menlo, monospace; color: var(--muted); }
+  .lrow .m { word-break: break-word; }
+  .lrow .src { display: inline-block; margin-left: 6px; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+  .lrow.error .m { color: var(--danger); }
+  .lrow.warn .m { color: #b45309; }
+  .lrow.key { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .lrow pre { grid-column: 3; margin: 4px 0 0; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--muted); display: none; }
+  .lrow.open pre { display: block; }
+  .lempty { padding: 16px; text-align: center; color: var(--muted); font-size: 14px; }
 </style>
 </head>
 <body>
@@ -114,7 +136,7 @@
         Mỗi ngày bật lúc <input id="p-time" name="power_on_time" type="time" style="width:auto">
         tắt sau <input id="p-min" name="power_off_after_min" inputmode="numeric"> phút
       </div>
-      <p class="hint">Dùng để PC bật đủ lâu cho Umbrel Backups (chạy mỗi giờ) ghi được vào share trên PC, nên để từ 65 phút trở lên. PC đang bật sẵn lúc tới giờ thì để nguyên, không tắt. Tới giờ tắt mà đang chuyển phim thì đợi chuyển xong; có người đang đăng nhập dùng PC thì không tắt. Nhật ký ở mục Chuyển phim.</p>
+      <p class="hint">Dùng để PC bật đủ lâu cho Umbrel Backups (chạy mỗi giờ) ghi được vào share trên PC, nên để từ 65 phút trở lên. PC đang bật sẵn lúc tới giờ thì để nguyên, không tắt. Tới giờ tắt mà đang chuyển phim thì đợi chuyển xong; có người đang đăng nhập dùng PC thì không tắt. Xem lại ở mục 📜 Nhật ký.</p>
       <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
     </form>
     <div id="pmsg" class="hint"></div>
@@ -158,11 +180,28 @@
         <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
       </form>
     </details>
-    <details>
-      <summary style="margin-top:12px">Nhật ký</summary>
-      <pre id="mlog">(trống)</pre>
-    </details>
+    <p class="hint"><a href="#" id="mlog-link">Xem nhật ký chuyển phim</a></p>
   </section>
+
+  <details class="sub-card" id="logs">
+    <summary>📜 Nhật ký</summary>
+    <div class="lsum" id="lsum"></div>
+    <div class="chips" id="lcats"></div>
+    <div class="chips">
+      <button class="chip" type="button" id="lerrs">⚠️ Chỉ lỗi / cảnh báo</button>
+    </div>
+    <div class="lfilter">
+      <input type="date" id="lday" title="Lọc theo ngày">
+      <input type="search" id="lq" placeholder="Tìm chữ…" autocapitalize="off" autocorrect="off">
+    </div>
+    <div id="lerr" class="hint"></div>
+    <div id="llist"><div class="lempty">Đang tải…</div></div>
+    <div class="btns">
+      <button class="small" type="button" id="lmore" hidden>Tải thêm</button>
+      <button class="small" type="button" id="lreload">↻ Làm mới</button>
+      <a class="hint" href="api/events/export" style="align-self:center">Tải file log (.jsonl)</a>
+    </div>
+  </details>
 
   <details class="sub-card" id="settings">
     <summary>⚙️ Cài đặt</summary>
@@ -224,9 +263,10 @@ function render() {
   const c = state.config;
   $("name").textContent = c.name || "PC";
   $("dot").className = "dot" + (state.online ? " on" : "") + (busy ? " busy" : "");
+  const since = state.since ? " · từ " + fmtSince(state.since) : "";
   $("state").textContent = !state.configured
     ? "Chưa cài đặt: mở ⚙️ bên dưới"
-    : state.online ? "Đang bật · " + c.ip : "Đang tắt hoặc ngủ · " + c.ip;
+    : (state.online ? "Đang bật · " : "Đang tắt hoặc ngủ · ") + c.ip + since;
   $("wake").disabled = busy || !c.mac || state.online;
   $("shutdown").disabled = busy || !state.online || !c.ssh_user;
   $("pubkey").value = state.public_key;
@@ -302,9 +342,6 @@ function renderMove() {
   }
   $("mstate").textContent = txt;
   $("mrun").disabled = move.running || !move.downloads_mounted;
-  const log = $("mlog"), atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
-  log.textContent = move.log.length ? move.log.join("\n") : "(trống)";
-  if (atBottom) log.scrollTop = log.scrollHeight;
 }
 async function refreshMove() {
   try { move = await api("move"); renderMove(); } catch (e) { $("mstate").textContent = "Không lấy được trạng thái"; }
@@ -368,12 +405,130 @@ $("pform").onsubmit = async (e) => {
   } catch (err) { $("pmsg").textContent = err.message; $("pmsg").style.color = "var(--danger)"; }
 };
 
+// ----- Nhật ký -----
+const CAT_ICON = { power: "⚡", move: "🎬", schedule: "⏰", config: "⚙️", system: "🖥" };
+const LVL_ICON = { info: "·", ok: "✅", warn: "⚠️", error: "❌" };
+const KEY_ACTIONS = new Set(["pc_up", "pc_down", "wake_sent", "shutdown_sent"]);
+const DOW = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+const lf = { cats: new Set(), errs: false, day: "", q: "" };
+let logEvents = [], logMore = false, logTimer = null, logCats = null;
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function ago(sec) {
+  const m = Math.floor(sec / 60);
+  if (m < 1) return "vừa xong";
+  if (m < 60) return m + " phút";
+  const h = Math.floor(m / 60);
+  return h < 48 ? h + " giờ" + (m % 60 ? " " + (m % 60) + " phút" : "") : Math.floor(h / 24) + " ngày";
+}
+function fmtSince(iso) {  // "2026-12-01T21:03:12" -> "21:03 (2 giờ)" hoặc "30/11 21:03 (1 ngày)"
+  const d = new Date(iso), now = new Date();
+  const same = d.toDateString() === now.toDateString();
+  return (same ? "" : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} `) + `${pad(d.getHours())}:${pad(d.getMinutes())}` +
+    ` (${ago((now - d) / 1000)})`;
+}
+function fmtEv(ev) {
+  if (!ev || !ev.ts) return "chưa có";
+  return fmtSince(ev.ts) + (ev.source ? " · " + ev.source : "");
+}
+function dayLabel(day) {
+  const d = new Date(day + "T00:00:00"), t = new Date(); t.setHours(0, 0, 0, 0);
+  const diff = Math.round((t - d) / 86400000);
+  return (diff === 0 ? "Hôm nay · " : diff === 1 ? "Hôm qua · " : "") + `${DOW[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function renderCats() {
+  const box = $("lcats"); box.innerHTML = "";
+  const all = el("button", "chip" + (lf.cats.size ? "" : " on"), "Tất cả"); all.type = "button";
+  all.onclick = () => { lf.cats.clear(); renderCats(); loadLogs(); };
+  box.append(all);
+  for (const [k, name] of Object.entries(logCats || {})) {
+    const b = el("button", "chip" + (lf.cats.has(k) ? " on" : ""), `${CAT_ICON[k] || ""} ${name}`); b.type = "button";
+    b.onclick = () => { lf.cats.has(k) ? lf.cats.delete(k) : lf.cats.add(k); renderCats(); loadLogs(); };
+    box.append(b);
+  }
+  $("lerrs").classList.toggle("on", lf.errs);
+}
+
+function renderLogs() {
+  const box = $("llist"); box.innerHTML = "";
+  if (!logEvents.length) { box.append(el("div", "lempty", "Không có sự kiện nào khớp bộ lọc")); }
+  let curDay = "";
+  for (const ev of logEvents) {
+    const day = ev.ts.slice(0, 10);
+    if (day !== curDay) { curDay = day; box.append(el("div", "lday", dayLabel(day))); }
+    const row = el("div", `lrow ${ev.level}` + (KEY_ACTIONS.has(ev.action) ? " key" : ""));
+    row.append(el("span", "t", ev.ts.slice(11, 19)), el("span", "", ev.level === "info" ? (CAT_ICON[ev.cat] || "·") : LVL_ICON[ev.level]));
+    const m = el("span", "m", ev.msg);
+    if (ev.source) m.append(el("span", "src", ev.source));
+    row.append(m);
+    const extra = { cat: ev.cat, action: ev.action, ...(ev.details || {}) };
+    row.append(el("pre", "", JSON.stringify(extra, null, 2)));
+    row.onclick = () => row.classList.toggle("open");
+    box.append(row);
+  }
+  $("lmore").hidden = !logMore;
+}
+
+function renderSummary(s) {
+  const box = $("lsum"); box.innerHTML = "";
+  const pc = s.pc || {};
+  const cards = [
+    ["PC hiện tại", pc.online == null ? "chưa rõ" : (pc.online ? "🟢 Đang bật" : "⚫ Đang tắt") + (pc.since ? " từ " + fmtSince(pc.since) : "")],
+    ["Hôm nay", `${s.today.total} sự kiện · bật ${s.today.pc_up} / tắt ${s.today.pc_down}` + (s.today.errors ? ` · ❌ ${s.today.errors} lỗi` : "")],
+    ["Lần bật gần nhất", fmtEv(s.last_up)],
+    ["Lần tắt gần nhất", fmtEv(s.last_down)],
+  ];
+  for (const [k, v] of cards) { const d = el("div", "", k); d.prepend(el("b", "", v)); box.append(d); }
+}
+
+function logQuery(before) {
+  const p = new URLSearchParams({ limit: "200" });
+  if (lf.cats.size) p.set("cat", [...lf.cats].join(","));
+  if (lf.errs) p.set("level", "warn,error");
+  if (lf.day) p.set("day", lf.day);
+  if (lf.q) p.set("q", lf.q);
+  if (before) p.set("before", before);
+  return "events?" + p;
+}
+async function loadLogs(append = false) {
+  try {
+    const before = append && logEvents.length ? logEvents[logEvents.length - 1].ts : "";
+    const [r, s] = await Promise.all([api(logQuery(before)), append ? null : api("events/summary")]);
+    logEvents = append ? logEvents.concat(r.events) : r.events;
+    logMore = r.more;
+    if (s) { if (!logCats) { logCats = s.categories; renderCats(); } renderSummary(s); }
+    renderLogs(); $("lerr").textContent = "";
+  } catch (e) { $("lerr").textContent = "Không tải được nhật ký: " + e.message; }
+}
+function scheduleLogs() {
+  clearTimeout(logTimer);
+  if ($("admin").open && $("logs").open && !document.hidden) {
+    logTimer = setTimeout(async () => { if ($("llist").scrollTop < 10) await loadLogs(); scheduleLogs(); }, 15000);
+  }
+}
+$("logs").addEventListener("toggle", () => { if ($("logs").open) loadLogs(); scheduleLogs(); });
+$("lerrs").onclick = () => { lf.errs = !lf.errs; renderCats(); loadLogs(); };
+$("lday").onchange = () => { lf.day = $("lday").value; loadLogs(); };
+let qTimer = null;
+$("lq").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { lf.q = $("lq").value.trim(); loadLogs(); }, 300); };
+$("lmore").onclick = () => loadLogs(true);
+$("lreload").onclick = () => loadLogs();
+$("mlog-link").onclick = (e) => {
+  e.preventDefault(); lf.cats = new Set(["move"]); lf.errs = false;
+  $("logs").open = true; renderCats(); loadLogs(); $("logs").scrollIntoView({ behavior: "smooth" });
+};
+
 refresh().then(() => { fillForm(); fillMoveForm(); fillPowerForm(); pollTimer = setInterval(refresh, 10000); });
 refreshMove();
 refreshPower();
 $("admin").open = localStorage.getItem("adminOpen") === "1";
-$("admin").addEventListener("toggle", () => localStorage.setItem("adminOpen", $("admin").open ? "1" : "0"));
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+$("admin").addEventListener("toggle", () => { localStorage.setItem("adminOpen", $("admin").open ? "1" : "0"); scheduleLogs(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) { refresh(); if ($("admin").open && $("logs").open) loadLogs(); }
+  scheduleLogs();
+});
 </script>
 </body>
 </html>

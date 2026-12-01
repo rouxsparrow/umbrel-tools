@@ -27,7 +27,12 @@ import urllib.request
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # eventlog.py nằm cạnh server.py
+from eventlog import CATEGORIES, EventLog  # noqa: E402
+
+APP_VERSION = "0.4.0"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 CONFIG_FILE = DATA_DIR / "config.json"
 KEY_FILE = DATA_DIR / "id_ed25519"
@@ -39,7 +44,9 @@ USER_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 STATUS_PORTS = (3389, 445, 22)  # RDP, SMB, SSH: một cổng trả lời là PC đang bật
 
 DOWNLOADS_DIR = Path(os.environ.get("DOWNLOADS_DIR", "/downloads"))
-MOVE_LOG = DATA_DIR / "move-log.txt"
+MOVE_LOG = DATA_DIR / "move-log.txt"     # log text của bản ≤ 0.3.x, chỉ đọc để nhập sang events.jsonl
+EVENTS_FILE = DATA_DIR / "events.jsonl"
+PC_STATE = DATA_DIR / "pc-state.json"    # trạng thái PC lần cuối thấy (để biết bật/tắt lúc nào)
 WIN_PATH_RE = re.compile(r'^[A-Za-z]:\\[^"*?<>|:]*$')
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
@@ -66,6 +73,16 @@ DEFAULT_CONFIG = {
 }
 POWER_STATE = DATA_DIR / "power-state.json"
 _config_lock = threading.Lock()
+EVENTS = None  # EventLog, khởi tạo trong main() (web)
+
+
+def event(cat: str, action: str, msg: str, level: str = "info", source: str = "", at: datetime = None,
+          **details) -> None:
+    """Ghi một sự kiện vào nhật ký (bỏ qua nếu chưa khởi tạo, ví dụ ở chế độ waker)."""
+    if EVENTS is not None:
+        EVENTS.add(cat, action, msg, level=level, source=source, at=at, **details)
+    else:
+        print(f"[{cat}] {msg}", flush=True)
 
 
 # ---------- Wake-on-LAN ----------
@@ -260,6 +277,161 @@ def is_online(ip: str) -> bool:
     return False
 
 
+def fmt_duration(seconds: float) -> str:
+    m = int(seconds // 60)
+    if m < 1:
+        return f"{int(seconds)} giây"
+    if m < 60:
+        return f"{m} phút"
+    h, m = divmod(m, 60)
+    if h < 48:
+        return f"{h} giờ {m:02d} phút" if m else f"{h} giờ"
+    return f"{h // 24} ngày {h % 24} giờ"
+
+
+# ---------- Lệnh bật/tắt (mọi đường đều đi qua đây để có log) ----------
+
+def power_on(cfg: dict, source: str, **details) -> None:
+    if not cfg["mac"]:
+        event("power", "wake_failed", "Không gửi được lệnh bật: chưa nhập MAC", "error", source)
+        raise ValueError("Chưa nhập MAC trong Cài đặt")
+    try:
+        wake(cfg["mac"])
+    except Exception as exc:  # noqa: BLE001
+        event("power", "wake_failed", f"Gửi lệnh bật thất bại: {exc}", "error", source, **details)
+        raise
+    if WATCHER is not None:
+        WATCHER.note_command("wake", source)
+    event("power", "wake_sent", "Gửi lệnh bật (Wake-on-LAN)", "info", source, **details)
+
+
+def power_off(cfg: dict, source: str, delay: int = 0, **details) -> subprocess.CompletedProcess:
+    """Gửi `shutdown /s /t delay` qua SSH, ghi log cả khi thành công lẫn thất bại."""
+    try:
+        r = run_ssh(cfg, f"shutdown /s /t {int(delay)}", timeout=20)
+    except subprocess.TimeoutExpired:
+        event("power", "shutdown_failed", "Lệnh tắt thất bại: SSH quá thời gian chờ", "error", source, **details)
+        raise
+    except ValueError as exc:
+        event("power", "shutdown_failed", f"Lệnh tắt thất bại: {exc}", "error", source, **details)
+        raise
+    if r.returncode == 0:
+        if WATCHER is not None:
+            WATCHER.note_command("shutdown", source)
+        event("power", "shutdown_sent", "Gửi lệnh tắt" + (f" (tắt sau {delay} giây)" if delay else ""),
+              "info", source, **details)
+    else:
+        event("power", "shutdown_failed", "Lệnh tắt thất bại: " + ssh_error_message(r), "error", source, **details)
+    return r
+
+
+# ---------- Theo dõi PC lên/xuống ----------
+#
+# Cứ INTERVAL giây dò PC một lần. Trạng thái phải giống nhau CONFIRM lần liên tiếp mới coi là đổi
+# (tránh chập chờn), nhưng thời điểm ghi là lúc thấy khác lần đầu. Nhờ vậy log có đúng giờ PC
+# bật/tắt kể cả khi anh bấm nút nguồn, Windows tự tắt/ngủ, hay mất điện. Nguồn (source) của sự
+# kiện là lệnh gửi gần nhất trong 10 phút (bấm tay / hẹn giờ / chuyển phim), không có thì "bên ngoài app".
+
+class PcWatcher:
+    INTERVAL = 20
+    CONFIRM = 2
+    CAUSE_WINDOW = 600
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.online = None      # None = chưa biết
+        self.since = ""         # ISO, từ lúc nào ở trạng thái hiện tại
+        self.ip = ""
+        self._pending = None    # trạng thái mới đang chờ xác nhận
+        self._pending_n = 0
+        self._pending_at = None
+        self.last_cmd = {}
+        try:
+            st = json.loads(PC_STATE.read_text())
+            self.online, self.since, self.ip = st.get("online"), st.get("since", ""), st.get("ip", "")
+        except (OSError, ValueError):
+            pass
+
+    def note_command(self, kind: str, source: str) -> None:
+        self.last_cmd = {"kind": kind, "source": source, "ts": time.time()}
+
+    def _save(self) -> None:
+        try:
+            PC_STATE.write_text(json.dumps({"online": self.online, "since": self.since, "ip": self.ip}))
+        except OSError:
+            pass
+
+    def _cause(self, up: bool) -> str:
+        c = self.last_cmd
+        if c and c["kind"] == ("wake" if up else "shutdown") and time.time() - c["ts"] < self.CAUSE_WINDOW:
+            return c["source"]
+        return "bên ngoài app"
+
+    def _transition(self, online: bool, at: datetime, at_start: bool = False) -> None:
+        prev = self.since
+        dur_s = None
+        if prev:
+            try:
+                dur_s = max(0, int((at - datetime.fromisoformat(prev)).total_seconds()))
+            except ValueError:
+                pass
+        dur = fmt_duration(dur_s) if dur_s is not None else ""
+        if online:
+            msg = "PC đã bật" + (f" (trước đó tắt {dur})" if dur else "")
+        else:
+            msg = "PC đã tắt" + (f" (đã chạy {dur})" if dur else "")
+        if at_start:
+            msg += " · phát hiện lúc app khởi động, giờ thật có thể sớm hơn"
+        event("power", "pc_up" if online else "pc_down", msg, "ok" if online else "info",
+              "không rõ" if at_start else self._cause(online),
+              at=at, previous_since=prev or None, duration_s=dur_s)
+        self.online, self.since = online, at.isoformat(timespec="seconds")
+        self._save()
+
+    def check(self, at_start: bool = False) -> None:
+        cfg = load_config()
+        if not cfg["ip"]:
+            return
+        cur = is_online(cfg["ip"])
+        now = datetime.now()
+        with self.lock:
+            if self.online is None or self.ip != cfg["ip"]:
+                self.online, self.since, self.ip = cur, now.isoformat(timespec="seconds"), cfg["ip"]
+                self._pending = None
+                self._save()
+                event("power", "watch_start", f"Bắt đầu theo dõi {cfg['ip']}: PC đang {'bật' if cur else 'tắt'}",
+                      "info", "hệ thống")
+                return
+            if cur == self.online:
+                self._pending = None
+                return
+            if at_start:
+                self._transition(cur, now, at_start=True)
+                return
+            if self._pending != cur:
+                self._pending, self._pending_n, self._pending_at = cur, 1, now
+            else:
+                self._pending_n += 1
+            if self._pending_n >= self.CONFIRM:
+                self._transition(cur, self._pending_at)
+                self._pending = None
+
+    def status(self) -> dict:
+        return {"online": self.online, "since": self.since}
+
+    def loop(self) -> None:
+        try:
+            self.check(at_start=True)
+        except Exception as exc:  # noqa: BLE001
+            print("[watch]", exc, flush=True)
+        while True:
+            time.sleep(self.INTERVAL)
+            try:
+                self.check()
+            except Exception as exc:  # noqa: BLE001
+                print("[watch]", exc, flush=True)
+
+
 # ---------- Chuyển phim sang PC ----------
 #
 # Mỗi lần chạy:
@@ -271,7 +443,6 @@ def is_online(ip: str) -> bool:
 #   5. Chỉ tắt PC nếu lúc bắt đầu PC đang tắt.
 
 SKIP_SUFFIXES = (".part", ".partial", ".partial~", ".!qb", ".tmp")
-MAX_LOG_LINES = 300
 
 
 class Mover:
@@ -286,23 +457,11 @@ class Mover:
             self.last_scheduled = json.loads(MOVE_STATE.read_text()).get("last_scheduled", "")
         except (OSError, ValueError):
             pass
-        self.log_lines = []
-        if MOVE_LOG.exists():
-            try:
-                self.log_lines = MOVE_LOG.read_text(encoding="utf-8").splitlines()[-MAX_LOG_LINES:]
-            except OSError:
-                pass
+        self.reason = ""
 
     # ----- log -----
-    def log(self, text: str) -> None:
-        line = f"{datetime.now():%d/%m %H:%M:%S}  {text}"
-        print("[move]", line, flush=True)
-        self.log_lines.append(line)
-        self.log_lines = self.log_lines[-MAX_LOG_LINES:]
-        try:
-            MOVE_LOG.write_text("\n".join(self.log_lines) + "\n", encoding="utf-8")
-        except OSError:
-            pass
+    def log(self, text: str, level: str = "info", action: str = "step", **details) -> None:
+        event("move", action, text, level, self.reason, **details)
 
     # ----- tìm file -----
     @staticmethod
@@ -405,14 +564,15 @@ class Mover:
         if not cfg["mac"]:
             raise RuntimeError("PC đang tắt và chưa nhập MAC để bật")
         self.phase = "Đang bật PC"
-        self.log("PC đang tắt → gửi Wake-on-LAN")
-        wake(cfg["mac"])
-        deadline = time.time() + 240
+        self.log("PC đang tắt → bật PC để chuyển")
+        power_on(cfg, "chuyển phim")
+        t0 = time.time()
+        deadline = t0 + 240
         while time.time() < deadline:
             time.sleep(10)
             try:
                 if run_ssh(cfg, "hostname", timeout=15).returncode == 0:
-                    self.log("PC đã lên, SSH ok")
+                    self.log(f"PC đã lên, SSH ok sau {int(time.time() - t0)} giây", "ok", "pc_ready")
                     time.sleep(20)  # cho Windows khởi động xong dịch vụ
                     return False
             except subprocess.TimeoutExpired:
@@ -424,6 +584,7 @@ class Mover:
         if not self.lock.acquire(blocking=False):
             return False
         self.running = True
+        self.reason = reason
         threading.Thread(target=self._run, args=(reason,), daemon=True).start()
         return True
 
@@ -435,10 +596,11 @@ class Mover:
             if not (cfg["ip"] and cfg["ssh_user"]):
                 raise RuntimeError("Chưa nhập IP và user SSH trong Cài đặt")
             files = self.pending(cfg)
-            self.log(f"Bắt đầu ({reason}): {len(files)} file, {fmt_bytes(sum(f[3] for f in files))}")
+            self.log(f"Bắt đầu chuyển: {len(files)} file, {fmt_bytes(sum(f[3] for f in files))}",
+                     action="move_start", files=len(files), bytes=sum(f[3] for f in files))
             if not files:
                 ok, summary = True, "Không có file nào cần chuyển"
-                self.log(summary)
+                self.log(summary, "ok", "move_done", moved=0)
                 return
             was_on = self.ensure_pc_on(cfg)
 
@@ -449,11 +611,13 @@ class Mover:
             moved, moved_bytes, failed = 0, 0, 0
             for i, (local, win, size) in enumerate(plan, 1):
                 self.phase = f"Đang chuyển {i}/{len(plan)}: {local.name}"
-                self.log(f"→ {win} ({fmt_bytes(size)})")
+                t0 = time.time()
                 r = self.scp(cfg, local, win)
+                secs = max(time.time() - t0, 0.001)
                 if r.returncode != 0:
                     failed += 1
-                    self.log(f"  ✗ lỗi scp: {ssh_error_message(r)}")
+                    self.log(f"✗ {local.name}: lỗi scp: {ssh_error_message(r)}", "error", "file_failed",
+                             dest=win, bytes=size)
                     continue
                 remote = self.remote_sizes(cfg, [win]).get(win, -1)
                 try:
@@ -462,36 +626,38 @@ class Mover:
                     local_size = -2
                 if remote != local_size:
                     failed += 1
-                    self.log(f"  ✗ kích thước không khớp (Umbrel {local_size}, PC {remote}), giữ lại bản trên Umbrel")
+                    self.log(f"✗ {local.name}: kích thước không khớp (Umbrel {local_size}, PC {remote}), "
+                             "giữ lại bản trên Umbrel", "error", "file_failed", dest=win, bytes=size)
                     continue
                 local.unlink()
                 moved += 1
                 moved_bytes += size
-                self.log("  ✓ đã kiểm tra kích thước, xoá bản trên Umbrel")
+                self.log(f"✓ {win} ({fmt_bytes(size)}, {fmt_duration(secs)}, {fmt_bytes(size / secs)}/s)",
+                         "ok", "file_moved", dest=win, bytes=size, seconds=round(secs, 1))
             self._prune_empty_dirs(cfg)
             ok = failed == 0
             summary = f"Đã chuyển {moved} file ({fmt_bytes(moved_bytes)})" + (f", lỗi {failed} file" if failed else "")
-            self.log(summary)
+            self.log(summary, "ok" if ok else "warn", "move_done", moved=moved, failed=failed, bytes=moved_bytes,
+                     seconds=int((datetime.now() - started).total_seconds()))
         except subprocess.TimeoutExpired:
             summary = "SSH/scp quá thời gian chờ"
-            self.log("✗ " + summary)
+            self.log("✗ " + summary, "error", "move_failed")
         except Exception as exc:  # noqa: BLE001
             summary = str(exc)
-            self.log("✗ " + summary)
+            self.log("✗ " + summary, "error", "move_failed")
         finally:
             try:
                 if not was_on and POWER is not None and POWER.off_at:
                     self.log("PC đang trong khung hẹn giờ bật → để hẹn giờ tự tắt")
                 elif not was_on:
                     self.phase = "Đang tắt PC"
-                    cfg = load_config()
-                    r = run_ssh(cfg, "shutdown /s /t 60", timeout=15)
-                    self.log("Lúc đầu PC tắt → đã ra lệnh tắt (sau 60 giây)" if r.returncode == 0
-                             else "✗ Không tắt được PC: " + ssh_error_message(r))
+                    r = power_off(load_config(), "chuyển phim", delay=60)
+                    if r.returncode == 0:
+                        self.log("Lúc đầu PC tắt → đã ra lệnh tắt lại (sau 60 giây)")
                 elif reason != "bấm tay":
                     self.log("PC đang bật sẵn từ trước → để nguyên, không tắt")
             except Exception as exc:  # noqa: BLE001
-                self.log(f"✗ Lỗi khi tắt PC: {exc}")
+                self.log(f"✗ Lỗi khi tắt PC: {exc}", "error", "move_failed")
             self.last_run = {"started": started.isoformat(timespec="seconds"),
                              "finished": datetime.now().isoformat(timespec="seconds"),
                              "ok": ok, "summary": summary}
@@ -575,7 +741,8 @@ class Mover:
                     self.last_auto_try = time.time()
                     self.start("PC đang bật sẵn")
             except Exception as exc:  # noqa: BLE001
-                print("[move] scheduler:", exc, flush=True)
+                event("move", "scheduler_error", f"Lỗi bộ lập lịch chuyển phim: {exc}", "error", "hệ thống")
+                time.sleep(300)  # tránh ghi lỗi lặp lại mỗi 30 giây
 
 
 def fmt_bytes(n: int) -> str:
@@ -620,8 +787,10 @@ class PowerScheduler:
         except OSError:
             pass
 
-    def log(self, text: str) -> None:
-        self.mover.log("⏰ " + text)
+    def log(self, text: str, level: str = "", action: str = "step", **details) -> None:
+        if not level:
+            level = "error" if text.startswith("✗") else "info"
+        event("schedule", action, text, level, "hẹn giờ", **details)
 
     def cancel(self, why: str) -> None:
         if self.off_at:
@@ -651,7 +820,8 @@ class PowerScheduler:
             try:
                 self.tick(datetime.now())
             except Exception as exc:  # noqa: BLE001
-                print("[power] tick:", exc, flush=True)
+                event("schedule", "scheduler_error", f"Lỗi bộ hẹn giờ: {exc}", "error", "hệ thống")
+                time.sleep(300)
 
     def tick(self, now: datetime) -> None:
         if self.busy:
@@ -687,15 +857,17 @@ class PowerScheduler:
             self._waiting_logged = False
             self._save()
             off_txt = datetime.fromtimestamp(self.off_at).strftime("%H:%M")
-            self.log(f"Tới giờ bật ({cfg['power_on_time']}) → gửi Wake-on-LAN, sẽ tắt lúc {off_txt}")
-            wake(cfg["mac"])
-            deadline = time.time() + 240
+            self.log(f"Tới giờ bật ({cfg['power_on_time']}) → bật PC, sẽ tắt lúc {off_txt}", action="wake_due",
+                     off_at=datetime.fromtimestamp(self.off_at).isoformat(timespec="seconds"))
+            power_on(cfg, "hẹn giờ")
+            t0 = time.time()
+            deadline = t0 + 240
             while time.time() < deadline:
                 time.sleep(10)
                 if is_online(cfg["ip"]):
-                    self.log("PC đã lên")
+                    self.log(f"PC đã lên sau {int(time.time() - t0)} giây", "ok", "pc_ready")
                     return
-            self.log("✗ Sau 4 phút vẫn chưa thấy PC lên (lịch tắt vẫn giữ)")
+            self.log("✗ Sau 4 phút vẫn chưa thấy PC lên (lịch tắt vẫn giữ)", action="wake_timeout")
         except Exception as exc:  # noqa: BLE001
             self.log(f"✗ Lỗi khi bật PC: {exc}")
         finally:
@@ -714,11 +886,12 @@ class PowerScheduler:
                 return
             q = run_ssh(cfg, "query user", timeout=20)
             if re.search(r"\bActive\b", q.stdout or ""):
-                self.log("Tới giờ tắt nhưng có người đang đăng nhập dùng PC → để nguyên, không tắt")
+                self.log("Tới giờ tắt nhưng có người đang đăng nhập dùng PC → để nguyên, không tắt", "warn",
+                         "off_skipped_active")
                 return
-            r = run_ssh(cfg, "shutdown /s /t 60", timeout=20)
+            r = power_off(cfg, "hẹn giờ", delay=60)
             if r.returncode == 0:
-                self.log("Tới giờ tắt → đã ra lệnh tắt PC (sau 60 giây)")
+                self.log("Tới giờ tắt → đã ra lệnh tắt PC (sau 60 giây)", "ok", "off_sent")
                 return
             raise RuntimeError(ssh_error_message(r))
         except Exception as exc:  # noqa: BLE001
@@ -742,12 +915,25 @@ class PowerScheduler:
 
 MOVER = None  # khởi tạo trong main() (web)
 POWER = None
+WATCHER = None
+
+CONFIG_SECTIONS = {"/api/config": "Cài đặt PC", "/api/move/config": "Cài đặt chuyển phim",
+                   "/api/power/config": "Hẹn giờ bật PC"}
+
+
+def log_config_change(path: str, old: dict, new: dict, source: str) -> None:
+    changed = {k: {"from": old.get(k), "to": new.get(k)} for k in new if old.get(k) != new.get(k)}
+    if not changed:
+        return
+    names = ", ".join(f"{k}: {v['from']} → {v['to']}" for k, v in changed.items())
+    event("config", "config_saved", f"{CONFIG_SECTIONS.get(path, 'Cài đặt')}: {names}", "info", source,
+          changes=changed)
 
 
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "UmbrelTools/0.3"
+    server_version = "UmbrelTools/0.4"
 
     def log_message(self, fmt, *args):  # gọn log
         sys.stderr.write("%s %s\n" % (self.command, self.path))
@@ -774,6 +960,9 @@ class Handler(BaseHTTPRequestHandler):
 
 class WebHandler(Handler):
     def do_GET(self):
+        url = urlsplit(self.path)
+        if url.path.startswith("/api/events"):
+            return self._events(url.path, parse_qs(url.query))
         if self.path in ("/", "/index.html"):
             return self._static("index.html", "text/html; charset=utf-8")
         if self.path == "/manifest.webmanifest":
@@ -787,6 +976,8 @@ class WebHandler(Handler):
             return self._json(200, {
                 "config": cfg,
                 "online": is_online(cfg["ip"]),
+                "since": WATCHER.since if WATCHER else "",
+                "version": APP_VERSION,
                 "public_key": public_key(),
                 "configured": bool(cfg["mac"] and cfg["ip"]),
             })
@@ -799,60 +990,105 @@ class WebHandler(Handler):
                 "next_schedule": MOVER.next_schedule(cfg) if cfg["move_enabled"] and cfg["move_on_schedule"] else None,
                 "pending": MOVER.summary(cfg),
                 "downloads_mounted": DOWNLOADS_DIR.is_dir(),
-                "log": MOVER.log_lines[-80:],
             })
         if self.path == "/api/power":
             return self._json(200, POWER.status(load_config()))
         self._json(404, {"error": "Không tìm thấy"})
+
+    def _events(self, path: str, qs: dict) -> None:
+        def arg(name, default=""):
+            return (qs.get(name) or [default])[0].strip()
+
+        def arg_list(name):
+            return [x for x in arg(name).split(",") if x]
+
+        if path == "/api/events":
+            try:
+                limit = int(arg("limit", "200"))
+            except ValueError:
+                limit = 200
+            return self._json(200, EVENTS.query(cats=arg_list("cat"), levels=arg_list("level"), day=arg("day"),
+                                                q=arg("q")[:100], before=arg("before"), limit=limit))
+        if path == "/api/events/summary":
+            today = datetime.now().strftime("%Y-%m-%d")
+            todays = EVENTS.query(day=today, limit=2000)["events"]
+            return self._json(200, {
+                "categories": CATEGORIES,
+                "pc": WATCHER.status() if WATCHER else {},
+                "last_up": EVENTS.last("power", ["pc_up"]),
+                "last_down": EVENTS.last("power", ["pc_down"]),
+                "last_move": EVENTS.last("move", ["move_done", "move_failed"]),
+                "today": {
+                    "total": len(todays),
+                    "errors": sum(1 for e in todays if e.get("level") == "error"),
+                    "pc_up": sum(1 for e in todays if e.get("action") == "pc_up"),
+                    "pc_down": sum(1 for e in todays if e.get("action") == "pc_down"),
+                },
+            })
+        if path == "/api/events/export":
+            body = EVENTS.export_jsonl()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             f'attachment; filename="umbrel-tools-log-{datetime.now():%Y%m%d-%H%M}.jsonl"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
+        return self._json(404, {"error": "Không tìm thấy"})
 
     def do_POST(self):
         # Chặn CSRF: trình duyệt không cho trang web khác tự gắn header này
         # mà không qua preflight CORS (server không trả lời preflight).
         if self.headers.get("X-PC-Power") != "1":
             return self._json(403, {"error": "Thiếu header X-PC-Power"})
+        src = "bấm tay"
         try:
             data = self._read_json()
             cfg = load_config()
-            if self.path == "/api/config":
-                new_cfg = save_config(validate_config(data))
-                return self._json(200, {"ok": True, "config": new_cfg})
-            if self.path == "/api/move/config":
-                new_cfg = save_config(validate_move_config(data))
-                return self._json(200, {"ok": True, "config": new_cfg, "message": "Đã lưu"})
-            if self.path == "/api/power/config":
-                new_cfg = save_config(validate_power_config(data))
-                if not new_cfg["power_enabled"]:
-                    POWER.cancel("đã tắt hẹn giờ")
-                return self._json(200, {"ok": True, "config": new_cfg, "power": POWER.status(new_cfg),
-                                        "message": "Đã lưu"})
+            if self.path in CONFIG_SECTIONS:
+                validator = {"/api/config": validate_config, "/api/move/config": validate_move_config,
+                             "/api/power/config": validate_power_config}[self.path]
+                new_cfg = save_config(validator(data))
+                log_config_change(self.path, cfg, new_cfg, src)
+                payload = {"ok": True, "config": new_cfg, "message": "Đã lưu"}
+                if self.path == "/api/power/config":
+                    if not new_cfg["power_enabled"]:
+                        POWER.cancel("đã tắt hẹn giờ")
+                    payload["power"] = POWER.status(new_cfg)
+                return self._json(200, payload)
             if self.path == "/api/move/run":
-                if not MOVER.start("bấm tay"):
+                if not MOVER.start(src):
                     raise ValueError("Đang chuyển rồi, đợi xong nhé")
                 return self._json(200, {"ok": True, "message": "Bắt đầu chuyển…"})
             if self.path == "/api/wake":
-                if not cfg["mac"]:
-                    raise ValueError("Chưa nhập MAC trong Cài đặt")
-                wake(cfg["mac"])
+                power_on(cfg, src)
                 return self._json(200, {"ok": True, "message": "Đã gửi lệnh bật. Đợi khoảng 30 giây."})
             if self.path == "/api/shutdown":
-                result = run_ssh(cfg, "shutdown /s /t 0")
+                result = power_off(cfg, src)
                 if result.returncode != 0:
                     return self._json(502, {"error": ssh_error_message(result)})
                 return self._json(200, {"ok": True, "message": "PC đang tắt."})
             if self.path == "/api/test-ssh":
                 result = run_ssh(cfg, "hostname")
                 if result.returncode != 0:
+                    event("system", "ssh_test", "Thử SSH thất bại: " + ssh_error_message(result), "error", src)
                     return self._json(502, {"error": ssh_error_message(result)})
+                event("system", "ssh_test", f"Thử SSH ok ({result.stdout.strip()})", "ok", src)
                 return self._json(200, {"ok": True, "message": f"SSH ok: {result.stdout.strip()}"})
             if self.path == "/api/forget-host-key":
                 if KNOWN_HOSTS.exists():
                     KNOWN_HOSTS.unlink()
+                event("config", "forget_host_key", "Quên key của PC (known_hosts)", "warn", src)
                 return self._json(200, {"ok": True, "message": "Đã quên key của PC."})
         except subprocess.TimeoutExpired:
+            if self.path == "/api/test-ssh":
+                event("system", "ssh_test", "Thử SSH thất bại: quá thời gian chờ", "error", src)
             return self._json(504, {"error": "SSH quá thời gian chờ"})
         except ValueError as exc:
             return self._json(400, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001 — trả lỗi gọn cho UI
+            event("system", "api_error", f"Lỗi {self.path}: {exc}", "error", src)
             return self._json(500, {"error": f"Lỗi: {exc}"})
         self._json(404, {"error": "Không tìm thấy"})
 
@@ -902,12 +1138,19 @@ def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "web"
     if mode == "web":
         DATA_DIR.mkdir(parents=True, exist_ok=True)
+        global MOVER, POWER, WATCHER, EVENTS
+        EVENTS = EventLog(EVENTS_FILE)
+        imported = EVENTS.import_legacy(MOVE_LOG)
+        if imported:
+            event("system", "legacy_import", f"Đã nhập {imported} dòng từ log cũ move-log.txt", "info", "hệ thống")
         ensure_key()
-        global MOVER, POWER
+        event("system", "app_start", f"Umbrel Tools {APP_VERSION} khởi động", "info", "hệ thống")
         MOVER = Mover()
         POWER = PowerScheduler(MOVER)
+        WATCHER = PcWatcher()
         threading.Thread(target=MOVER.scheduler, daemon=True).start()
         threading.Thread(target=POWER.loop, daemon=True).start()
+        threading.Thread(target=WATCHER.loop, daemon=True).start()
         host, port, handler = "0.0.0.0", int(os.environ.get("PORT", "8080")), WebHandler
     elif mode == "waker":
         host = os.environ.get("BIND", "127.0.0.1")

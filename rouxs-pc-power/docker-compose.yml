@@ -8,7 +8,7 @@ services:
       APP_PORT: 8080
 
   web:
-    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.3.1
+    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.4.0
     restart: on-failure
     init: true
     user: "1000:1000"
@@ -28,7 +28,7 @@ services:
   waker:
     # Broadcast không ra được khỏi mạng Docker thường, nên helper này chạy ở mạng host.
     # Chỉ nghe trên IP gateway nội bộ của Umbrel (không lộ ra LAN), chỉ nhận lệnh gửi magic packet.
-    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.3.1
+    image: ghcr.io/rouxsparrow/umbrel-pc-power:0.4.0
     restart: on-failure
     init: true
     user: "1000:1000"
