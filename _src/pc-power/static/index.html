@@ -130,6 +130,7 @@
   <section class="sub-card" id="power">
     <h2>⏰ Hẹn giờ bật PC</h2>
     <div class="sub" id="pstate">Đang kiểm tra…</div>
+    <div class="hint" id="p-clock"></div>
     <form id="pform">
       <label class="check"><input type="checkbox" id="p-enabled"> Bật hẹn giờ</label>
       <div class="inline" id="p-opts">
@@ -222,6 +223,14 @@
           <input id="f-port" name="ssh_port" inputmode="numeric" placeholder="22">
         </div>
       </div>
+      <label for="f-tz">Múi giờ (cho hẹn giờ, lịch chuyển phim và nhật ký)</label>
+      <input id="f-tz" name="timezone" list="tz-list" placeholder="Asia/Singapore" autocapitalize="off" autocorrect="off">
+      <datalist id="tz-list">
+        <option value="Asia/Singapore"><option value="Asia/Ho_Chi_Minh"><option value="Asia/Bangkok">
+        <option value="Asia/Tokyo"><option value="Australia/Sydney"><option value="Europe/London">
+        <option value="America/New_York"><option value="UTC">
+      </datalist>
+      <p class="hint" id="tz-now">Để trống = theo giờ hệ thống của Umbrel (thường là UTC).</p>
       <div class="btns"><button class="primary small" type="submit">Lưu</button></div>
     </form>
 
@@ -270,13 +279,18 @@ function render() {
   $("wake").disabled = busy || !c.mac || state.online;
   $("shutdown").disabled = busy || !state.online || !c.ssh_user;
   $("pubkey").value = state.public_key;
+  if (state.server_time) {
+    const clock = `Giờ trên app: ${state.server_time.slice(11, 16)} · ${state.timezone}`;
+    $("tz-now").textContent = clock + ". Để trống = theo giờ hệ thống của Umbrel (thường là UTC).";
+    $("p-clock").textContent = clock;
+  }
   if (!state.configured) { $("admin").open = true; $("settings").open = true; }
 }
 
 function fillForm() {
   const c = state.config;
   $("f-name").value = c.name; $("f-mac").value = c.mac; $("f-ip").value = c.ip;
-  $("f-user").value = c.ssh_user; $("f-port").value = c.ssh_port;
+  $("f-user").value = c.ssh_user; $("f-port").value = c.ssh_port; $("f-tz").value = c.timezone || "";
 }
 
 async function refresh() {

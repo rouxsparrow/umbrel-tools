@@ -39,6 +39,9 @@ Hai nút **Bật / Tắt** cho một máy Windows trong mạng LAN, kèm đèn t
   20 giây (phải thấy 2 lần liên tiếp mới tính là đổi trạng thái) nên biết PC bật/tắt lúc nào, chạy bao lâu, kể cả
   khi bật/tắt ngoài app; trạng thái lưu ở `data/pc-state.json`. API: `GET api/events?cat=&level=&day=&q=&before=&limit=`,
   `api/events/summary`, `api/events/export`. Lần đầu chạy, app nhập `move-log.txt` cũ sang (file cũ giữ nguyên).
+- **Múi giờ (0.4.1):** umbrelOS để giờ hệ thống là UTC, nên app tự đặt `TZ` theo ô Múi giờ trong ⚙️ Cài đặt
+  (mặc định `Asia/Singapore`, để trống = theo Umbrel). Mọi lịch (hẹn giờ, chuyển phim) và nhật ký theo múi giờ này;
+  mốc giờ trong log ghi kèm offset (`+08:00`). Image cần gói `tzdata`.
 - Vào app phải đăng nhập Umbrel (app_proxy).
 - MAC, IP, user SSH nhập trong app, lưu ở `app-data/rouxs-pc-power/data/config.json` trên Umbrel. Repo không chứa thông tin cá nhân.
 

@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-pc-power
 name: Umbrel Tools
 tagline: Bật/tắt PC Windows và tự chuyển phim sang PC
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.4.0
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/pc-power/static/icon.svg?v=0.4.1
 category: networking
-version: "0.4.0"
+version: "0.4.1"
 port: 2987
 description: >-
   Bộ công cụ nhỏ cho Umbrel: bật/tắt một máy Windows trong mạng LAN và tự chuyển phim đã tải sang PC.
@@ -36,10 +36,9 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
-  Nhật ký mới (mục 📜 Nhật ký trong Admin Tools): app tự theo dõi và ghi lại PC bật/tắt lúc nào,
-  bật bao lâu, do ai (bấm tay, hẹn giờ, chuyển phim hay bên ngoài app). Ghi thêm mọi lệnh bật/tắt,
-  từng file chuyển phim (tốc độ), hẹn giờ, thay đổi cài đặt, thử SSH và lỗi. Lọc theo loại, ngày,
-  chỉ lỗi; tìm chữ; tải file .jsonl. Log cũ của mục Chuyển phim được nhập sang tự động.
+  Sửa múi giờ: umbrelOS để giờ hệ thống là UTC nên trước đây lịch "03:00" thực ra chạy 11:00 giờ Singapore.
+  Giờ có ô Múi giờ trong Cài đặt (mặc định Asia/Singapore); hẹn giờ bật PC, lịch chuyển phim và nhật ký
+  đều theo múi giờ này. Mốc giờ trong nhật ký cũ được tự đổi sang múi giờ mới.
 dependencies: []
 path: ""
 defaultUsername: ""

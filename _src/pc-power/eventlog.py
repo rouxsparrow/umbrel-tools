@@ -44,7 +44,7 @@ class EventLog:
             cat = "system"
         if level not in LEVELS:
             level = "info"
-        ev = {"ts": (at or datetime.now()).isoformat(timespec="seconds"), "cat": cat, "action": action,
+        ev = {"ts": (at or datetime.now()).astimezone().isoformat(timespec="seconds"), "cat": cat, "action": action,
               "level": level, "msg": msg}
         if source:
             ev["source"] = source
@@ -131,6 +131,38 @@ class EventLog:
                 continue
             return ev
         return {}
+
+    def migrate_naive(self, assumed_tz) -> int:
+        """Gắn múi giờ cho mốc giờ chưa có offset (ghi theo assumed_tz) rồi đổi sang giờ local hiện tại.
+
+        Trả về số sự kiện đã sửa. Chỉ ghi lại file nào có dòng cần sửa.
+        """
+        fixed = 0
+        with self.lock:
+            for p in (self.old_path, self.path):
+                try:
+                    lines = p.read_text(encoding="utf-8").splitlines()
+                except OSError:
+                    continue
+                out, changed = [], 0
+                for line in lines:
+                    try:
+                        ev = json.loads(line)
+                        dt = datetime.fromisoformat(ev["ts"])
+                    except (ValueError, KeyError, TypeError):
+                        out.append(line)
+                        continue
+                    if dt.tzinfo is None:
+                        ev["ts"] = dt.replace(tzinfo=assumed_tz).astimezone().isoformat(timespec="seconds")
+                        line = json.dumps(ev, ensure_ascii=False)
+                        changed += 1
+                    out.append(line)
+                if changed:
+                    tmp = p.with_suffix(p.suffix + ".tmp")
+                    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+                    tmp.replace(p)
+                    fixed += changed
+        return fixed
 
     def export_jsonl(self) -> bytes:
         return "".join(json.dumps(ev, ensure_ascii=False) + "\n" for ev in self._read_all()).encode("utf-8")

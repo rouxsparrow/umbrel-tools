@@ -28,11 +28,12 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # eventlog.py nằm cạnh server.py
 from eventlog import CATEGORIES, EventLog  # noqa: E402
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 CONFIG_FILE = DATA_DIR / "config.json"
 KEY_FILE = DATA_DIR / "id_ed25519"
@@ -70,10 +71,53 @@ DEFAULT_CONFIG = {
     "power_enabled": False,
     "power_on_time": "03:00",      # giờ của Umbrel
     "power_off_after_min": 65,     # tắt sau chừng này phút, tính từ giờ bật
+    # Múi giờ cho mọi lịch và nhật ký. Rỗng = theo Umbrel (/etc/localtime, umbrelOS thường để UTC).
+    "timezone": "Asia/Singapore",
 }
 POWER_STATE = DATA_DIR / "power-state.json"
 _config_lock = threading.Lock()
 EVENTS = None  # EventLog, khởi tạo trong main() (web)
+
+# ---------- Múi giờ ----------
+#
+# umbrelOS để giờ hệ thống là UTC, nên trước 0.4.1 lịch "03:00" thực ra chạy 11:00 giờ Singapore.
+# Giờ app đặt biến TZ cho cả process (cần gói tzdata trong image): datetime.now(), strftime... đều
+# theo múi giờ đã chọn, nên mọi chỗ so "HH:MM" tự đúng. Mốc giờ lưu xuống file luôn kèm offset (+08:00).
+
+SYSTEM_TZ = None  # múi giờ container lúc vừa khởi động (trước khi đặt TZ), để hiểu mốc giờ cũ không có offset
+
+
+def valid_timezone(name: str) -> bool:
+    try:
+        ZoneInfo(name)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def apply_timezone(name: str) -> None:
+    """Đặt múi giờ cho cả process. Rỗng = theo Umbrel."""
+    if name and valid_timezone(name):
+        os.environ["TZ"] = name
+    else:
+        os.environ.pop("TZ", None)
+    time.tzset()
+
+
+def tz_label(name: str) -> str:
+    off = datetime.now().astimezone().strftime("%z")
+    return f"{name or 'theo Umbrel'} (UTC{off[:3]}:{off[3:]})"
+
+
+def parse_aware(iso: str):
+    """ISO → datetime có múi giờ. Chuỗi cũ không có offset thì hiểu theo SYSTEM_TZ."""
+    try:
+        dt = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=SYSTEM_TZ) if SYSTEM_TZ else dt.astimezone()
+    return dt.astimezone()
 
 
 def event(cat: str, action: str, msg: str, level: str = "info", source: str = "", at: datetime = None,
@@ -141,9 +185,12 @@ def validate_config(data: dict) -> dict:
         errors.append("Tên user SSH chỉ gồm chữ, số, dấu chấm, gạch dưới, gạch ngang")
     if not 1 <= port <= 65535:
         errors.append("Cổng SSH phải từ 1 đến 65535")
+    tz = str(data.get("timezone", cfg["timezone"])).strip()
+    if tz and not valid_timezone(tz):
+        errors.append("Múi giờ không hợp lệ (ví dụ: Asia/Singapore, Asia/Ho_Chi_Minh, UTC)")
     if errors:
         raise ValueError("; ".join(errors))
-    return {"name": name, "mac": mac.upper(), "ip": ip, "ssh_user": user, "ssh_port": port}
+    return {"name": name, "mac": mac.upper(), "ip": ip, "ssh_user": user, "ssh_port": port, "timezone": tz}
 
 
 def validate_move_config(data: dict) -> dict:
@@ -351,6 +398,8 @@ class PcWatcher:
             self.online, self.since, self.ip = st.get("online"), st.get("since", ""), st.get("ip", "")
         except (OSError, ValueError):
             pass
+        since = parse_aware(self.since) if self.since else None  # bản 0.4.0 lưu không có offset
+        self.since = since.isoformat(timespec="seconds") if since else ""
 
     def note_command(self, kind: str, source: str) -> None:
         self.last_cmd = {"kind": kind, "source": source, "ts": time.time()}
@@ -370,11 +419,9 @@ class PcWatcher:
     def _transition(self, online: bool, at: datetime, at_start: bool = False) -> None:
         prev = self.since
         dur_s = None
-        if prev:
-            try:
-                dur_s = max(0, int((at - datetime.fromisoformat(prev)).total_seconds()))
-            except ValueError:
-                pass
+        prev_dt = parse_aware(prev) if prev else None
+        if prev_dt:
+            dur_s = max(0, int((at - prev_dt).total_seconds()))
         dur = fmt_duration(dur_s) if dur_s is not None else ""
         if online:
             msg = "PC đã bật" + (f" (trước đó tắt {dur})" if dur else "")
@@ -393,7 +440,7 @@ class PcWatcher:
         if not cfg["ip"]:
             return
         cur = is_online(cfg["ip"])
-        now = datetime.now()
+        now = datetime.now().astimezone()
         with self.lock:
             if self.online is None or self.ip != cfg["ip"]:
                 self.online, self.since, self.ip = cur, now.isoformat(timespec="seconds"), cfg["ip"]
@@ -978,6 +1025,8 @@ class WebHandler(Handler):
                 "online": is_online(cfg["ip"]),
                 "since": WATCHER.since if WATCHER else "",
                 "version": APP_VERSION,
+                "timezone": tz_label(cfg["timezone"]),
+                "server_time": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "public_key": public_key(),
                 "configured": bool(cfg["mac"] and cfg["ip"]),
             })
@@ -1050,6 +1099,8 @@ class WebHandler(Handler):
                 validator = {"/api/config": validate_config, "/api/move/config": validate_move_config,
                              "/api/power/config": validate_power_config}[self.path]
                 new_cfg = save_config(validator(data))
+                if new_cfg.get("timezone") != cfg.get("timezone"):
+                    apply_timezone(new_cfg["timezone"])
                 log_config_change(self.path, cfg, new_cfg, src)
                 payload = {"ok": True, "config": new_cfg, "message": "Đã lưu"}
                 if self.path == "/api/power/config":
@@ -1138,13 +1189,21 @@ def main() -> None:
     mode = sys.argv[1] if len(sys.argv) > 1 else "web"
     if mode == "web":
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        global MOVER, POWER, WATCHER, EVENTS
+        global MOVER, POWER, WATCHER, EVENTS, SYSTEM_TZ
+        SYSTEM_TZ = datetime.now().astimezone().tzinfo
+        tz_name = load_config()["timezone"]
+        apply_timezone(tz_name)
         EVENTS = EventLog(EVENTS_FILE)
         imported = EVENTS.import_legacy(MOVE_LOG)
         if imported:
             event("system", "legacy_import", f"Đã nhập {imported} dòng từ log cũ move-log.txt", "info", "hệ thống")
+        fixed = EVENTS.migrate_naive(SYSTEM_TZ)
+        if fixed:
+            event("system", "tz_migrate", f"Đổi {fixed} mốc giờ cũ (ghi theo giờ hệ thống) sang {tz_label(tz_name)}",
+                  "info", "hệ thống")
         ensure_key()
-        event("system", "app_start", f"Umbrel Tools {APP_VERSION} khởi động", "info", "hệ thống")
+        event("system", "app_start", f"Umbrel Tools {APP_VERSION} khởi động · múi giờ {tz_label(tz_name)}",
+              "info", "hệ thống")
         MOVER = Mover()
         POWER = PowerScheduler(MOVER)
         WATCHER = PcWatcher()

@@ -1,7 +1,7 @@
 FROM python:3.12-alpine
 
 # ssh + ssh-keygen cho nút Tắt; user uid 1000 vì ssh cần user có thật trong /etc/passwd
-RUN apk add --no-cache openssh-client openssh-keygen \
+RUN apk add --no-cache openssh-client openssh-keygen tzdata \
  && adduser -D -u 1000 -h /home/app app
 
 WORKDIR /app
