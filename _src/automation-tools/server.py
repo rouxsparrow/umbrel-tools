@@ -29,7 +29,7 @@ import clips  # noqa: E402
 from eventlog import EventLog  # noqa: E402
 from youtube import INSERT_COST, YouTube, YouTubeError  # noqa: E402
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.1.2"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 EXTERNAL_DIR = Path(os.environ.get("EXTERNAL_DIR", "/external"))
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -90,10 +90,11 @@ def apply_timezone(name: str) -> None:
 
 
 def fmt_bytes(n: float) -> str:
+    """Đơn vị thập phân (1 GB = 1.000.000.000 byte), giống cách Finder/Windows Explorer hiện dung lượng ổ."""
     for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024 or unit == "GB":
+        if n < 1000 or unit == "GB":
             return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
-        n /= 1024
+        n /= 1000
     return f"{n:.1f} GB"
 
 
@@ -262,6 +263,47 @@ def probe_duration(path: Path) -> float:
         raise RuntimeError(f"ffprobe không đọc được {path.name}: {r.stderr.strip()[:200]}") from None
 
 
+def probe_streams(path: Path) -> list:
+    """Danh sách luồng trong file (loại, codec, tag, bitrate...) để biết ghép đã giữ/bỏ những gì."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+                       capture_output=True, text=True, timeout=120)
+    try:
+        data = json.loads(r.stdout or "{}")
+    except ValueError:
+        raise RuntimeError(f"ffprobe không đọc được luồng của {path.name}: {r.stderr.strip()[:200]}") from None
+    out = []
+    for st in data.get("streams", []):
+        tags = st.get("tags") or {}
+        item = {"i": st.get("index"), "type": st.get("codec_type", "?"),
+                "codec": st.get("codec_name") or st.get("codec_tag_string") or "?"}
+        for k_out, k_in in (("handler", "handler_name"), ("lang", "language")):
+            if tags.get(k_in):
+                item[k_out] = tags[k_in]
+        if st.get("bit_rate"):
+            item["kbps"] = round(int(st["bit_rate"]) / 1000)
+        if st.get("width"):
+            item["size"] = f"{st['width']}x{st.get('height')}"
+        if st.get("avg_frame_rate") and st.get("codec_type") == "video":
+            item["fps"] = st["avg_frame_rate"]
+        if st.get("channels"):
+            item["ch"] = st["channels"]
+        out.append(item)
+    return out
+
+
+def streams_text(streams: list) -> str:
+    parts = []
+    for st in streams:
+        bits = [f"#{st['i']} {st['type']}/{st['codec']}"]
+        for k in ("size", "fps", "ch", "handler", "lang"):
+            if k in st:
+                bits.append(str(st[k]))
+        if "kbps" in st:
+            bits.append(f"{st['kbps']} kbps")
+        parts.append(" ".join(bits))
+    return " · ".join(parts)
+
+
 def next_pacific_midnight() -> str:
     now = datetime.now(PACIFIC)
     nxt = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), PACIFIC)
@@ -312,6 +354,7 @@ class Worker:
             self._last_card_set = card_set
         for card in self.cards:
             self.discover(card, since, cfg)
+        self.log_streams()
         self.check_status(cfg)
         if self.cards:
             self.upload_pending(cfg)
@@ -343,6 +386,28 @@ class Worker:
                 merged = f", gộp {len(g.segments)} đoạn do máy tự cắt" if len(g.segments) > 1 else ""
                 event("clip", "found", f"Clip mới: {title} ({fmt_dur(g.duration)}, {fmt_bytes(g.size)}{merged})",
                       "info", "dò thẻ", files=[s.name for s in g.segments])
+            self.state.save()
+
+    def log_streams(self):
+        """Ghi danh sách luồng của từng file gốc vào nhật ký (một lần mỗi clip, khi file còn trên thẻ)."""
+        for c in list(self.state.clips().values()):
+            if "streams" in c:
+                continue
+            paths = self.locate(c)
+            if not paths:
+                continue
+            self.phase = f"Đọc danh sách luồng: {c['title']}"
+            info = {}
+            for p in paths:
+                try:
+                    info[p.name] = probe_streams(p)
+                except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+                    info[p.name] = []
+                    event("clip", "streams_error", f"{p.name}: {exc}", "warn", "dò thẻ")
+                    continue
+                event("clip", "streams", f"Luồng trong {p.name}: {streams_text(info[p.name])}", "info", "dò thẻ",
+                      streams=info[p.name])
+            c["streams"] = info
             self.state.save()
 
     def locate(self, clip: dict) -> list:
@@ -472,7 +537,14 @@ class Worker:
             out.unlink(missing_ok=True)
             raise RuntimeError(f"File gộp dài {fmt_dur(dur)}, khác tổng các đoạn {fmt_dur(c['duration'])}")
         c["merged_ok"] = True
-        event("clip", "merged", f"Đã gộp {len(paths)} đoạn: {c['title']} ({fmt_dur(dur)})", "ok", "upload")
+        try:
+            mst = probe_streams(out)
+            c["merged_streams"] = mst
+            mtxt = " · luồng: " + streams_text(mst)
+        except (RuntimeError, OSError, subprocess.SubprocessError):
+            mst, mtxt = None, ""
+        event("clip", "merged", f"Đã gộp {len(paths)} đoạn: {c['title']} ({fmt_dur(dur)}, "
+              f"{fmt_bytes(out.stat().st_size)}){mtxt}", "ok", "upload", streams=mst)
         return out
 
     def mark_uploaded(self, c: dict, vid: str):
@@ -576,7 +648,7 @@ class Worker:
 
 # ---------------------------------------------------------------- web
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AutomationTools/0.1"
+    server_version = "AutomationTools/0.1.2"
 
     def log_message(self, fmt, *args):
         pass
