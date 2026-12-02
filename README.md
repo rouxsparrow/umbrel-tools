@@ -74,6 +74,18 @@ Các tác vụ tự động nhỏ trên Umbrel; sau này thêm tác vụ mới v
 - Tạo OAuth client: xem `runbooks/youtube-oauth.md` trong repo Homelab (không nằm trong store).
 - Container chạy root để xoá được file trên thẻ exFAT; ffmpeg chạy `nice -n 19`, worker `nice 10`.
 
+### Bindery (`rouxs-bindery`)
+
+Đóng gói lại image chính thức [Bindery](https://github.com/vavallee/bindery) (ghim tag + digest), bản thay thế Readarr
+cho ebook. Port 8787. Chạy user `1000:1000` (image distroless, không tự đổi user).
+
+- `/downloads` = Downloads của Umbrel (cùng đường dẫn với Transmission → không cần path remap).
+- `/books` = `Home/Books/library` (thư viện Calibre do Calibre-Web Automated quản lý), `/cwa-book-ingest` = `Home/Books/ingest`.
+- Nối CWA kiểu "drop folder": Settings → File Naming → Import Mode `External`, Drop folder `/cwa-book-ingest`.
+  CWA nhập sách rồi xoá khỏi ingest; Bindery quét `/books` để nhận lại.
+- Prowlarr: Settings → Indexers → Add Prowlarr, URL `http://prowlarr_server_1:9696` + API key. Transmission: `transmission_server_1:9091`.
+- Cần tạo sẵn `Home/Books/library` và `Home/Books/ingest` trước khi cài.
+
 ### Cleanuparr (`rouxs-cleanuparr`)
 
 Đóng gói lại image chính thức [Cleanuparr](https://github.com/Cleanuparr/Cleanuparr) (ghim tag + digest).

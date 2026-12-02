@@ -1,0 +1,44 @@
+manifestVersion: 1
+id: rouxs-bindery
+name: Bindery
+tagline: Theo dõi tác giả, tự tìm và tải ebook rồi đưa vào Calibre-Web Automated
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/bindery/icon.png?v=1
+category: media
+version: "1.53.3"
+port: 8787
+description: >-
+  Bindery là bản thay thế Readarr: theo dõi tác giả, tìm sách qua indexer (Prowlarr),
+  gửi sang Transmission, kiểm tra file đúng sách rồi chuyển vào thư viện.
+
+
+  Thư mục trong app:
+
+  - /downloads = Downloads của Umbrel (cùng đường dẫn với Transmission, không cần remap).
+
+  - /cwa-book-ingest = Home/Books/ingest (thư mục thả sách của Calibre-Web Automated).
+
+  - /books = Home/Books/library (thư viện Calibre do CWA quản lý).
+
+
+  Cách nối CWA: Settings → File Naming → Import Mode = External, Drop folder = /cwa-book-ingest.
+  Bindery thả sách vào ingest, CWA nhập vào thư viện, Bindery quét /books để nhận lại.
+
+
+  Địa chỉ trong mạng Umbrel: Prowlarr http://prowlarr_server_1:9696,
+  Transmission http://transmission_server_1:9091.
+
+
+  Đóng gói lại từ image chính thức ghcr.io/vavallee/bindery (ghim tag + digest).
+developer: vavallee
+website: https://github.com/vavallee/bindery
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/vavallee/bindery
+support: https://github.com/vavallee/bindery/issues
+gallery: []
+releaseNotes: >-
+  Bản đầu tiên trong store Rouxs: Bindery 1.53.3.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

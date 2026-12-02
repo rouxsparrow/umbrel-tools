@@ -5,3 +5,5 @@ rouxs-pc-power/data/*
 !rouxs-pc-power/data/.gitkeep
 rouxs-automation-tools/data/*
 !rouxs-automation-tools/data/.gitkeep
+rouxs-bindery/data/*
+!rouxs-bindery/data/.gitkeep
