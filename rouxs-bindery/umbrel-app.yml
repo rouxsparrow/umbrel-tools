@@ -4,7 +4,7 @@ name: Bindery
 tagline: Theo dõi tác giả, tự tìm và tải ebook rồi đưa vào Calibre-Web Automated
 icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/bindery/icon.png?v=1
 category: media
-version: "1.53.3"
+version: "1.53.3-1"
 port: 8787
 description: >-
   Bindery là bản thay thế Readarr: theo dõi tác giả, tìm sách qua indexer (Prowlarr),
@@ -37,7 +37,7 @@ repo: https://github.com/vavallee/bindery
 support: https://github.com/vavallee/bindery/issues
 gallery: []
 releaseNotes: >-
-  Bản đầu tiên trong store Rouxs: Bindery 1.53.3.
+  Mở /api/* khỏi lớp đăng nhập Umbrel (API vẫn đòi X-Api-Key), để công cụ ngoài gọi được API. Vẫn là Bindery 1.53.3.
 dependencies: []
 path: ""
 defaultUsername: ""
