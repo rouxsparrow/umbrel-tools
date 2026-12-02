@@ -85,6 +85,7 @@ cho ebook. Port 8787. Chạy user `1000:1000` (image distroless, không tự đ�
   CWA nhập sách rồi xoá khỏi ingest; Bindery quét `/books` để nhận lại.
 - Prowlarr: Settings → Indexers → Add Prowlarr, URL `http://prowlarr_server_1:9696` + API key. Transmission: `transmission_server_1:9091`.
 - Cần tạo sẵn `Home/Books/library` và `Home/Books/ingest` trước khi cài.
+- Không tự cập nhật: image ghim tag + digest. Lên bản mới bằng tay: đổi tag + digest trong `docker-compose.yml`, tăng `version` trong `umbrel-app.yml`, push, rồi Update trên Umbrel (Cleanuparr cũng vậy).
 
 ### Cleanuparr (`rouxs-cleanuparr`)
 
