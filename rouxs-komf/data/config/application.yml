@@ -1,0 +1,103 @@
+# Komf cho Komga trên Umbrel (store Rouxs). Không chứa mật khẩu: user/pass lấy từ env KOMF_KOMGA_USER / KOMF_KOMGA_PASSWORD.
+# Mục tiêu: GIỮ tên bộ, mô tả, tên chương do Homelab tự tạo (tiếng Việt); chỉ thêm bìa, tác giả, thể loại, tag, trạng thái, năm, link, điểm.
+komga:
+  eventListener:
+    enabled: true              # bộ mới thêm vào Komga thì tự tìm metadata
+    metadataLibraryFilter: [ ]
+    metadataSeriesExcludeFilter: [ ]
+  metadataUpdate:
+    default:
+      libraryType: "MANGA"
+      updateModes: [ API ]     # chỉ ghi qua API Komga, không sửa file CBZ (thư mục Manga chỉ đọc)
+      aggregate: true          # thiếu trường nào thì lấy từ nguồn kế tiếp
+      mergeTags: false
+      mergeGenres: false
+      bookCovers: false
+      seriesCovers: true
+      overrideExistingCovers: true
+      postProcessing:
+        seriesTitle: false
+        alternativeSeriesTitles: false
+        orderBooks: false
+        scoreTagName: "score"
+
+database:
+  file: /config/database.sqlite
+
+metadataProviders:
+  defaultProviders:
+    aniList:
+      priority: 10
+      enabled: true
+      mediaType: "MANGA"
+      tagsScoreThreshold: 60
+      tagsSizeLimit: 15
+      seriesMetadata:
+        title: false
+        titleSort: false
+        summary: false
+        language: false
+        totalBookCount: false
+        books: false
+      bookMetadata:
+        title: false
+        summary: false
+        number: false
+        numberSort: false
+        releaseDate: false
+        authors: false
+        tags: false
+        isbn: false
+        links: false
+        thumbnail: false
+    mangaUpdates:
+      priority: 20
+      enabled: true
+      mediaType: "MANGA"
+      authorRoles: [ "WRITER" ]
+      artistRoles: [ "PENCILLER", "INKER", "COLORIST", "LETTERER", "COVER" ]
+      seriesMetadata:
+        title: false
+        titleSort: false
+        summary: false
+        language: false
+        totalBookCount: false
+        books: false
+      bookMetadata:
+        title: false
+        summary: false
+        number: false
+        numberSort: false
+        releaseDate: false
+        authors: false
+        tags: false
+        isbn: false
+        links: false
+        thumbnail: false
+    mangaDex:
+      priority: 30
+      enabled: true
+      coverLanguages: [ "en", "ja" ]
+      seriesMetadata:
+        title: false
+        titleSort: false
+        summary: false
+        language: false
+        totalBookCount: false
+        books: false
+      bookMetadata:
+        title: false
+        summary: false
+        number: false
+        numberSort: false
+        releaseDate: false
+        authors: false
+        tags: false
+        isbn: false
+        links: false
+        thumbnail: false
+
+server:
+  port: 8085
+
+logLevel: INFO

@@ -1,0 +1,23 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Komf không có giao diện web; app_proxy giữ đăng nhập Umbrel trước REST API (8085)
+      APP_HOST: rouxs-komf_web_1
+      APP_PORT: 8085
+
+  web:
+    image: sndxr/komf:2.1.0@sha256:373580779e2e75d4e00e2f05859f789e05691c54600ca83d1cb528f0aad1f7b6
+    restart: on-failure
+    user: "1000:1000"
+    environment:
+      # Komga trên Umbrel (app komga, service komga, cổng nội bộ 25600)
+      KOMF_KOMGA_BASE_URI: http://komga_komga_1:25600
+      # KOMF_KOMGA_USER / KOMF_KOMGA_PASSWORD đặt trong cài đặt app trên Umbrel (không nằm trong repo)
+      KOMF_LOG_LEVEL: INFO
+      TZ: Asia/Singapore
+      JAVA_TOOL_OPTIONS: "-XX:+UnlockExperimentalVMOptions -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact -XX:ShenandoahGuaranteedGCInterval=3600000 -XX:TrimNativeHeapInterval=3600000"
+    volumes:
+      # application.yml (từ repo) + database.sqlite
+      - ${APP_DATA_DIR}/data/config:/config

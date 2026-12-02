@@ -1,0 +1,36 @@
+manifestVersion: 1
+id: rouxs-komf
+name: Komf
+tagline: Tự lấy bìa, tác giả, thể loại cho manga trong Komga (AniList, MangaUpdates, MangaDex)
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/komf/icon.svg
+category: media
+version: "2.1.0"
+port: 8085
+description: >-
+  Komf tìm từng bộ trong Komga trên AniList, MangaUpdates, MangaDex và ghi bìa, tác giả, thể loại, tag,
+  trạng thái, năm phát hành, link, điểm vào Komga. Cấu hình của store Rouxs giữ nguyên tên bộ, mô tả và tên chương
+  đang có (không ghi đè), chỉ thêm phần còn thiếu. Bộ mới thêm vào Komga được xử lý tự động.
+
+
+  Không có giao diện web: dùng REST API (POST /komga/match/library/{libraryId}) hoặc extension trình duyệt của Komf.
+
+
+  Sau khi cài, đặt biến môi trường KOMF_KOMGA_USER và KOMF_KOMGA_PASSWORD (user Komga có quyền Admin)
+  trong cài đặt app. Komga được nối qua http://komga_komga_1:25600.
+
+
+  Đóng gói lại từ image chính thức sndxr/komf (ghim phiên bản + digest).
+developer: Snd-R
+website: https://github.com/Snd-R/komf
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/Snd-R/komf
+support: https://github.com/Snd-R/komf/issues
+gallery: []
+releaseNotes: >-
+  Komf 2.1.0 đóng gói cho store Rouxs.
+dependencies:
+  - komga
+path: ""
+defaultUsername: ""
+defaultPassword: ""

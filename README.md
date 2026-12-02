@@ -112,3 +112,16 @@ _src/automation-tools/       # Automation Tools, build lên ghcr.io qua GitHub A
 ```
 
 Phát hành bản mới: sửa code trong `_src/pc-power`, tăng `VERSION`, đổi tag image trong `rouxs-pc-power/docker-compose.yml` và `version` trong `umbrel-app.yml`.
+
+### Komf (`rouxs-komf`)
+
+Đóng gói lại image chính thức [Komf](https://github.com/Snd-R/komf) 2.1.0 (ghim tag + digest): tự lấy bìa, tác giả,
+thể loại, tag, trạng thái, năm, link, điểm cho manga trong Komga từ AniList → MangaUpdates → MangaDex (aggregate).
+Cấu hình `data/config/application.yml` (không chứa mật khẩu) **không ghi đè** tên bộ, mô tả, tên chương, ngôn ngữ,
+số chương (để giữ metadata tiếng Việt Homelab tự tạo), chỉ ghi qua API (không sửa file CBZ). Bộ mới được xử lý tự động
+(eventListener). Cổng 8085, chạy user `1000:1000`, phụ thuộc app `komga` (nối `http://komga_komga_1:25600`).
+
+- Sau khi cài: đặt `KOMF_KOMGA_USER` / `KOMF_KOMGA_PASSWORD` (user Komga quyền Admin) trong cài đặt app (Custom environment).
+- Không có giao diện: REST `POST /komga/match/library/{libraryId}` (cả thư viện), `.../series/{seriesId}`,
+  `POST /komga/reset/...`, hoặc extension trình duyệt của Komf. Vào qua app_proxy nên phải đăng nhập Umbrel.
+- Đổi cấu hình: sửa `app-data/rouxs-komf/data/config/application.yml` trên Umbrel rồi restart app.
