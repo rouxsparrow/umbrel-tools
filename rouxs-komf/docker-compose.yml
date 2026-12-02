@@ -11,9 +11,12 @@ services:
     image: sndxr/komf:2.1.0@sha256:373580779e2e75d4e00e2f05859f789e05691c54600ca83d1cb528f0aad1f7b6
     restart: on-failure
     user: "1000:1000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      # Komga trên Umbrel (app komga, service komga, cổng nội bộ 25600)
-      KOMF_KOMGA_BASE_URI: http://komga_komga_1:25600
+      # Komga qua cổng app_proxy 4188 trên máy Umbrel. Không dùng http://komga_komga_1:25600 vì
+      # Komga (Tomcat) trả 400 cho Host có dấu gạch dưới. Cần tắt "Umbrel login" của app Komga.
+      KOMF_KOMGA_BASE_URI: http://host.docker.internal:4188
       # KOMF_KOMGA_USER / KOMF_KOMGA_PASSWORD đặt trong cài đặt app trên Umbrel (không nằm trong repo)
       KOMF_LOG_LEVEL: INFO
       TZ: Asia/Singapore

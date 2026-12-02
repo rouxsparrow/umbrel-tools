@@ -119,7 +119,7 @@ Phát hành bản mới: sửa code trong `_src/pc-power`, tăng `VERSION`, đ�
 thể loại, tag, trạng thái, năm, link, điểm cho manga trong Komga từ AniList → MangaUpdates → MangaDex (aggregate).
 Cấu hình `data/config/application.yml` (không chứa mật khẩu) **không ghi đè** tên bộ, mô tả, tên chương, ngôn ngữ,
 số chương (để giữ metadata tiếng Việt Homelab tự tạo), chỉ ghi qua API (không sửa file CBZ). Bộ mới được xử lý tự động
-(eventListener). Cổng 8085, chạy user `1000:1000`, phụ thuộc app `komga` (nối `http://komga_komga_1:25600`).
+(eventListener). Cổng 8085, chạy user `1000:1000`, phụ thuộc app `komga` (nối `http://host.docker.internal:4188`, cần tắt Umbrel login của Komga; Komga trả 400 cho Host có dấu `_`).
 
 - Sau khi cài: đặt `KOMF_KOMGA_USER` / `KOMF_KOMGA_PASSWORD` (user Komga quyền Admin) trong cài đặt app (Custom environment).
 - Không có giao diện: REST `POST /komga/match/library/{libraryId}` (cả thư viện), `.../series/{seriesId}`,
