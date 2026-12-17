@@ -309,6 +309,9 @@ def build_champions(champs, items, match_item):
             # only clips saved in videos/: the app never streams from Riot
             c["videos"] = {k: {"local": f} for k in videos[vk] if (f := asset(f"videos/{vk}-{k}.mp4"))} or None
         w = find_wl(c)
+        if not c.get("videos") and w:  # not in the wildlegends index: clips copied in by hand (deploy/riot_videos.py)
+            c["videos"] = {k: {"local": f} for k in ("passive", "q", "w", "e", "r")
+                           if (f := asset(f"videos/{w['wlSlug']}-{k}.mp4"))} or None
         if w:
             w = json.loads(json.dumps(w))
             for sk in w.get("skills", []):
