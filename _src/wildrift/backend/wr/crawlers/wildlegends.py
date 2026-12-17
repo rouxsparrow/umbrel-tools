@@ -14,6 +14,7 @@ Output: data/wl_champions.json, ability icons in icons/skills/<slug>-<key>.webp
 Ability videos are Riot's official preview clips (cmsassets.rgpub.io), indexed in every guide page.
 The index goes to data/wl_videos.json; the page streams them unless downloaded with --videos.
 """
+import os
 import argparse
 import html as htmllib
 import json
@@ -216,6 +217,10 @@ def save_video_index(slugs):
 
 
 def download_videos(slugs):
+    if os.environ.get("WR_AUTO_VIDEOS", "1") == "0" and slugs == ["all"]:
+        # Umbrel: videos are copied over by hand (deploy/upload-seed.py --videos); the page streams the rest from Riot
+        print("WR_AUTO_VIDEOS=0: automatic video download is off, skipped")
+        return
     if not VIDEOS_OUT.exists():
         sys.exit("data/wl_videos.json is missing: run crawl_wildlegends.py once first")
     vids = json.loads(VIDEOS_OUT.read_text(encoding="utf-8"))["videos"]

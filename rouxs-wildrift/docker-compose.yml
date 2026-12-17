@@ -10,7 +10,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   web:
-    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.1.0
+    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.1.1
     restart: on-failure
     init: true
     user: "1000:1000"
@@ -20,5 +20,7 @@ services:
       WR_SEED_DIR: /data/seed
       WR_TZ: Asia/Singapore
       WR_NIGHTLY_HOUR: "5"
+      # Video kỹ năng (~2 GB) chép tay từ Mac, app không tự tải. Trang vẫn phát video thiếu thẳng từ Riot.
+      WR_AUTO_VIDEOS: "0"
     volumes:
       - ${APP_DATA_DIR}/data:/data

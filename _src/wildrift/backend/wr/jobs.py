@@ -34,6 +34,10 @@ STEPS = {
     "videos": ["wr.crawlers.wildlegends", "--videos", "all"],
     "items": ["wr.crawlers.riftpatchnotes", "--refresh"],
     "ingest": ["wr.ingest"],
+    # first run: reuse pages already in cache/ (a first run cut off by a restart picks up where it stopped)
+    "items-cached": ["wr.crawlers.riftpatchnotes"],
+    "champions-cached": ["wr.crawlers.champions"],
+    "wildlegends-cached": ["wr.crawlers.wildlegends"],
 }
 JOBS = {
     "nightly": ["champions", "wildlegends", "china", "classes", "splash", "videos", "ingest"],
@@ -41,7 +45,8 @@ JOBS = {
     "ingest": ["ingest"],
     "china": ["china", "ingest"],
     # first start of an empty install (e.g. a fresh Umbrel app): everything, items first
-    "first-run": ["items", "champions", "wildlegends", "china", "classes", "splash", "videos", "ingest"],
+    "first-run": ["items-cached", "champions-cached", "wildlegends-cached", "china", "classes", "splash", "videos",
+                  "ingest"],
 }
 COOLDOWN = timedelta(minutes=30)  # a manual run of the same job is refused this soon after the last one
 _lock = threading.Lock()
@@ -136,7 +141,9 @@ def start_scheduler():
               misfire_grace_time=3 * 3600, coalesce=True)
     s.add_job(patch_check, "interval", hours=6, id="patch-check", next_run_time=now() + timedelta(minutes=2),
               coalesce=True)
-    if not (ROOT / "data" / "rpn_items.json").exists():  # empty install: crawl everything once, soon
+    with connect() as con:
+        has_data = con.execute("SELECT 1 FROM kv WHERE key='bootstrap'").fetchone()
+    if not has_data:  # nothing ingested yet (new install, or the first run was cut off): crawl everything, soon
         s.add_job(run_job, "date", run_date=now() + timedelta(seconds=20), args=["first-run", "first-start"],
                   id="first-run")
     s.start()
