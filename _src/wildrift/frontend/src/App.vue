@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { db, lang, loadBootstrap } from './store'
 import { t } from './i18n'
 import CommandPalette from './components/CommandPalette.vue'
+import TipLayer from './components/TipLayer.vue'
 
 const route = useRoute()
 const palette = ref(null)
@@ -62,5 +63,6 @@ const tabs = [
       </div>
     </nav>
     <CommandPalette ref="palette" />
+    <TipLayer />
   </div>
 </template>

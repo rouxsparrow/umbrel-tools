@@ -10,6 +10,18 @@ export const togglePin = slug => {
   i >= 0 ? pins.value.splice(i, 1) : pins.value.unshift(slug)
 }
 
+// rank bracket of the official Tencent stats: 1 Diamond+, 2 Master+, 3 Challenger, 4 Legendary
+export const bracket = ref(localStorage.getItem('wr-bracket') || '1')
+watch(bracket, v => localStorage.setItem('wr-bracket', v))
+
+// a champion's Tencent stats in the chosen bracket: for `lane`, else its main lane, else its most played lane there
+export function txOf(c, lane) {
+  const B = c?.tx?.[bracket.value]
+  if (!B) return null
+  const l = lane || (B[c.main] ? c.main : Object.keys(B).sort((a, b) => B[b].pick - B[a].pick)[0])
+  return B[l] ? { ...B[l], lane: l } : null
+}
+
 export const db = reactive({ ready: false, error: null, items: [], champions: [], runes: {}, spells: {}, meta: {} })
 export const itemBy = computed(() => Object.fromEntries(db.items.map(i => [i.slug, i])))
 export const champBy = computed(() => Object.fromEntries(db.champions.map(c => [c.slug, c])))

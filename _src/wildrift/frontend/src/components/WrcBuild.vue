@@ -1,4 +1,5 @@
 <script setup>
+import { runeTip, vTip } from '../tip'
 // wildriftcore named builds (Standard / Anti-tank / Safety ...) for one lane.
 import { computed, ref } from 'vue'
 import { t, laneName } from '../i18n'
@@ -79,7 +80,7 @@ const label = (v) => {
         <div class="eyebrow mb-2">{{ t('runes') }}</div>
         <div class="space-y-1.5">
           <div v-for="(r, i) in data.runes" :key="r.name" class="flex items-start gap-2.5">
-            <WrIcon :src="r.icon" :name="r.name" :size="i ? 26 : 32" round class="bg-transparent ring-0" />
+            <WrIcon v-tip="runeTip(r)" :src="r.icon" :name="r.name" :size="i ? 26 : 32" round class="cursor-help bg-transparent ring-0" />
             <div class="text-xs"><b class="text-mist-100">{{ r.name }}</b> <span class="text-mist-400">— {{ r.why }}</span></div>
           </div>
         </div>

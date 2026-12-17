@@ -1,4 +1,5 @@
 <script setup>
+import { runeTip, vTip } from '../tip'
 // Top players of this champion on the Chinese ranking (wildlegends scanner): items, runes, spells.
 import { computed, ref } from 'vue'
 import { t, wrClass, pct } from '../i18n'
@@ -36,9 +37,9 @@ const read = computed(() => (p.group.read ? new Date(p.group.read).toLocaleStrin
           </div>
         </div>
         <div class="order-last col-start-2 flex items-center gap-1 sm:col-start-auto sm:justify-self-end">
-          <WrIcon v-for="s in pl.spells" :key="s.name" :src="s.icon" :name="s.name" :size="22" class="rounded-md" />
+          <WrIcon v-for="s in pl.spells" :key="s.name" v-tip="{ title: s.name, icon: s.icon }" :src="s.icon" :name="s.name" :size="22" class="rounded-md" />
           <span class="mx-1 h-5 w-px bg-white/10"></span>
-          <WrIcon v-for="(r, i) in pl.runes" :key="r.name" :src="r.icon" :name="r.name" :size="i ? 18 : 24" round class="bg-transparent ring-0" />
+          <WrIcon v-for="(r, i) in pl.runes" :key="r.name" v-tip="runeTip(r)" :src="r.icon" :name="r.name" :size="i ? 18 : 24" round class="cursor-help bg-transparent ring-0" />
         </div>
         <div class="col-start-2 flex flex-wrap gap-1.5 sm:col-start-auto sm:justify-end">
           <ItemRef v-for="(it, i) in pl.items" :key="i" :item="it" :size="32" />

@@ -10,17 +10,19 @@ services:
       PROXY_AUTH_ADD: "false"
 
   web:
-    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.1.3
+    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.2.0
     restart: on-failure
     init: true
     user: "1000:1000"
     environment:
       WR_DATA_DIR: /data
-      # Nội dung tự soạn/dịch: không nằm trong image, chép vào app-data/rouxs-wildrift/data/seed
+      # Nội dung tự soạn/dịch: không nằm trong image, chép vào /Home/WildRift/seed
       WR_SEED_DIR: /data/seed
       WR_TZ: Asia/Singapore
       WR_NIGHTLY_HOUR: "5"
       # Video kỹ năng (~2 GB) chép tay từ Mac, app không tự tải và không phát từ Riot.
       WR_AUTO_VIDEOS: "0"
+    # Dữ liệu (DB, seed, video ~2 GB, ảnh, cache) để ở /Home/WildRift, ngoài thư mục app:
+    # gỡ/cài lại app không mất dữ liệu. Thư mục phải có sẵn và thuộc user 1000 trước khi app chạy.
     volumes:
-      - ${APP_DATA_DIR}/data:/data
+      - ${UMBREL_ROOT}/home/WildRift:/data

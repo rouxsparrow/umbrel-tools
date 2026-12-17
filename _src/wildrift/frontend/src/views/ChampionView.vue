@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, getJSON, pins, togglePin, champBy, lang } from '../store'
+import { db, getJSON, pins, togglePin, champBy, lang, bracket } from '../store'
 import { t, LANES, laneName, wrClass, pct } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
 import ItemRef from '../components/ItemRef.vue'
@@ -11,6 +11,10 @@ import Abilities from '../components/Abilities.vue'
 import WrcBuild from '../components/WrcBuild.vue'
 import WrcMatchups from '../components/WrcMatchups.vue'
 import WrcTips from '../components/WrcTips.vue'
+import RuneBoard from '../components/RuneBoard.vue'
+import BracketPicker from '../components/BracketPicker.vue'
+import PopularBuilds from '../components/PopularBuilds.vue'
+import { runeTip, vTip } from '../tip'
 
 const route = useRoute(), router = useRouter()
 const c = ref(null), err = ref(null)
@@ -23,18 +27,20 @@ watch(() => route.params.slug, async slug => {
 const w = computed(() => c.value?.wl || {})
 const lanes = computed(() => {
   if (!c.value) return []
-  const s = new Set([...(c.value.lanes || []), ...((w.value.ranks || []).map(r => r.role))])
+  const s = new Set([...(c.value.lanes || []), ...((w.value.ranks || []).map(r => r.role)),
+    ...Object.values(c.value.tx || {}).flatMap(b => Object.keys(b))])
   return LANES.filter(l => s.has(l))
 })
 const lane = computed({
   get: () => (lanes.value.includes(route.query.lane) ? route.query.lane : lanes.value.includes(w.value.role) ? w.value.role : lanes.value[0]),
   set: v => router.replace({ query: { ...route.query, lane: v } }),
 })
-const rank = computed(() => (w.value.ranks || []).find(r => r.role === lane.value))
-const cn = computed(() => (c.value?.builds || []).find(b => b.role === lane.value))
+// official Tencent stats for this lane in the chosen rank bracket
+const rank = computed(() => c.value?.tx?.[bracket.value]?.[lane.value] || null)
 const isMain = computed(() => !w.value.role || lane.value === w.value.role)
 const GROUP = { Top: 'rotas', Mid: 'rotas', ADC: 'rotas', Jungle: 'selva', Support: 'suporte' }
 const china = computed(() => { const ch = c.value?.china || {}; return ch[GROUP[lane.value]] || null })
+const popular = computed(() => c.value?.popular?.[GROUP[lane.value]] || null)
 const guide = computed(() => {
   const B = w.value.builds || {}
   return ['start', 'core', 'boots', 'final'].filter(k => (B[k] || []).length).map(k => ({ k, items: B[k] }))
@@ -46,22 +52,19 @@ const runeIcon = s => db.runes[s]?.icon
 const spellIcon = s => db.spells[s]?.icon
 const champIcon = x => (x.slug && champBy.value[x.slug]?.icon) || null
 const trend = computed(() => {
-  const rows = (c.value?.trend || []).filter(r => r.lane === lane.value)
+  const rows = (c.value?.trend || []).filter(r => r.lane === lane.value && r.bracket === bracket.value)
   return rows.length > 1 ? { now: rows[0], prev: rows[1] } : null
 })
-const openRune = ref(null)
 const wrc = computed(() => (c.value?.wrc ? c.value.wrc[lang.value === 'en' ? 'en' : 'vi'] : null))
 const SRC = computed(() => [
   ['wl', 'wildlegends', guide.value.length && isMain.value],
   ['wrc', 'wildriftcore', !!wrc.value],
-  ['rpn', 'riftpatchnotes', !!cn.value],
 ].filter(x => x[2]))
 const srcPick = ref(null)
 const src = computed(() => (SRC.value.some(x => x[0] === srcPick.value) ? srcPick.value : SRC.value[0]?.[0]))
 const srcNote = computed(() => ({
   wl: `${t('srcGuide')} · ${laneName(w.value.role)}`,
   wrc: `${t('srcWrc')} · ${wrc.value?.updated || ''}`,
-  rpn: `${t('cnStats')} · ${laneName(cn.value?.role)}${c.value?.updated ? ' · ' + c.value.updated : ''}`,
 }[src.value]))
 </script>
 
@@ -90,12 +93,17 @@ const srcNote = computed(() => ({
             {{ laneName(l) }}<span v-if="l === w.role" class="text-[10px] opacity-70">· {{ t('mainLane') }}</span>
           </button>
         </div>
-        <div v-if="rank" class="grid max-w-2xl grid-cols-4 gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <BracketPicker />
+          <span class="text-[10px] text-mist-400">{{ t('txSrc') }} · {{ (db.meta.txDay || '').split('-').reverse().join('/') }}</span>
+        </div>
+        <div v-if="!rank" class="max-w-2xl rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 text-sm text-mist-400 backdrop-blur">{{ t('noLaneData') }}</div>
+        <div v-else class="grid max-w-2xl grid-cols-4 gap-2">
           <div v-for="tile in [
-              { k: 'rank', v: '#' + rank.position, sub: rank.label, cls: 'gold-text' },
-              { k: 'winrate', s: 'wrShort', v: pct(rank.wrN, 2), cls: wrClass(rank.wrN), d: trend && rank.wrN - trend.prev.wr },
-              { k: 'pickrate', s: 'pickShort', v: pct(rank.pickN, 2), cls: 'text-mist-100' },
-              { k: 'banrate', s: 'banShort', v: pct(rank.banN, 2), cls: 'text-mist-100' }]" :key="tile.k"
+              { k: 'rank', v: '#' + rank.rank, sub: `T${rank.tier} · ${rank.rank}/${rank.of}`, cls: 'gold-text' },
+              { k: 'winrate', s: 'wrShort', v: pct(rank.wr, 2), cls: wrClass(rank.wr), d: trend && rank.wr - trend.prev.wr },
+              { k: 'pickrate', s: 'pickShort', v: pct(rank.pick, 2), cls: 'text-mist-100' },
+              { k: 'banrate', s: 'banShort', v: pct(rank.ban, 2), cls: 'text-mist-100' }]" :key="tile.k"
             class="rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 backdrop-blur">
             <div class="eyebrow truncate text-[10px]"><span class="sm:hidden">{{ t(tile.s || tile.k) }}</span><span class="hidden sm:inline">{{ t(tile.k) }}</span></div>
             <div class="font-display text-lg font-bold sm:text-2xl" :class="tile.cls">{{ tile.v }}</div>
@@ -119,99 +127,39 @@ const srcNote = computed(() => ({
           </div>
           <p class="-mt-2 mb-4 text-[11px] text-mist-400">{{ srcNote }}</p>
 
-          <div v-if="src === 'wl'">
-          <div class="grid gap-4 sm:grid-cols-[auto_auto_auto_1fr]">
-            <div v-for="g in guide" :key="g.k" :class="g.k === 'final' && 'sm:col-span-4'">
-              <div class="eyebrow mb-2">{{ t(g.k) }}</div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <template v-for="(it, i) in g.items" :key="i">
-                  <ItemRef :item="it" :size="g.k === 'final' ? 48 : 42" />
-                  <span v-if="g.k === 'final' && i < g.items.length - 1" class="text-mist-400/50">›</span>
-                </template>
+          <div v-if="src === 'wl'" class="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <div class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
+              <div class="eyebrow mb-3">{{ t('runes') }}</div>
+              <RuneBoard v-if="db.runeLayout" :runes="guideRunes" />
+              <div v-else class="flex flex-wrap gap-2">
+                <WrIcon v-for="(r, i) in guideRunes" :key="r.name" v-tip="runeTip(r)" :src="r.icon" :name="r.name" :size="i ? 30 : 40" round class="cursor-help bg-transparent ring-0" />
               </div>
             </div>
-          </div>
-          <div class="mt-5 grid gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-[1fr_auto]">
-            <div v-if="guideRunes.length">
-              <div class="eyebrow mb-2">{{ t('runes') }}</div>
-              <div class="flex flex-wrap gap-2">
-                <button v-for="(r, i) in guideRunes" :key="r.name" @click="openRune = openRune === r ? null : r"
-                  class="flex items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition"
-                  :class="openRune === r ? 'border-gold-500/50 bg-gold-500/10' : 'border-white/[0.06] bg-ink-800/60 hover:border-white/15'">
-                  <WrIcon :src="r.icon" :name="r.name" :size="i ? 26 : 34" round class="bg-transparent ring-0" />
-                  <span class="text-xs"><b class="block font-semibold text-mist-100">{{ r.name }}</b><span class="text-mist-400">{{ r.short }}</span></span>
-                </button>
-              </div>
-              <p v-if="openRune" class="mt-2 whitespace-pre-line rounded-xl bg-ink-800/80 p-3 text-xs leading-relaxed text-mist-300">{{ openRune.desc }}</p>
-            </div>
-            <div v-if="(w.spells || []).length">
-              <div class="eyebrow mb-2">{{ t('spells') }}</div>
-              <div class="flex gap-2">
-                <div v-for="s in w.spells" :key="s.name" :title="s.desc" class="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-ink-800/60 px-2 py-1.5">
-                  <WrIcon :src="s.icon" :name="s.name" :size="30" />
-                  <span class="text-xs font-semibold text-mist-100">{{ s.name }}</span>
+            <div class="grid content-start gap-3">
+              <div v-if="(w.spells || []).length" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
+                <div class="eyebrow mb-2.5">{{ t('spells') }}</div>
+                <div class="flex gap-2">
+                  <WrIcon v-for="s in w.spells" :key="s.name" v-tip="{ title: s.name, icon: s.icon, text: s.desc }" :src="s.icon" :name="s.name" :size="48" class="cursor-help" />
                 </div>
               </div>
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
+                <div v-for="g in ['start', 'boots', 'core'].map(k => guide.find(x => x.k === k)).filter(Boolean)" :key="g.k" :class="g.k === 'core' && 'col-span-2 sm:col-span-1'" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
+                  <div class="eyebrow mb-2.5 whitespace-nowrap">{{ t(g.k) }}</div>
+                  <div class="flex flex-wrap gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" :size="48" /></div>
+                </div>
+              </div>
+              <div v-for="g in guide.filter(g => g.k === 'final')" :key="g.k" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
+                <div class="eyebrow mb-2.5">{{ t(g.k) }}</div>
+                <div class="grid grid-cols-6 gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" fluid /></div>
+              </div>
             </div>
-          </div>
           </div>
 
           <WrcBuild v-else-if="src === 'wrc'" :key="c.slug + lane" :data="wrc" :lane="lane" />
 
-          <div v-else-if="src === 'rpn'">
-          <div class="grid gap-5 md:grid-cols-2">
-            <div>
-              <div class="eyebrow mb-2">{{ t('cnCores') }}</div>
-              <div class="space-y-2">
-                <div v-for="(b, i) in cn.cores" :key="i" class="rounded-xl border border-white/[0.05] bg-ink-800/60 p-2.5" :class="i === 0 && 'border-gold-500/30'">
-                  <div class="flex items-center gap-1.5">
-                    <template v-for="(it, j) in b.refs" :key="j">
-                      <ItemRef :item="it" :size="36" /><span v-if="j < b.refs.length - 1" class="text-mist-400/40">›</span>
-                    </template>
-                    <div class="ml-auto text-right text-xs">
-                      <div :class="wrClass(b.wr)" class="font-semibold">{{ pct(b.wr) }}</div>
-                      <div class="text-mist-400">{{ pct(b.pick) }} {{ t('pick') }}</div>
-                    </div>
-                  </div>
-                  <WrBar class="mt-2" :value="b.pick" :max="Math.max(...cn.cores.map(x => x.pick))" :wr="b.wr" />
-                </div>
-              </div>
-            </div>
-            <div class="space-y-5">
-              <div>
-                <div class="eyebrow mb-2">{{ t('cnBoots') }}</div>
-                <div class="space-y-2">
-                  <div v-for="(b, i) in cn.boots" :key="i" class="flex items-center gap-3 rounded-xl border border-white/[0.05] bg-ink-800/60 p-2">
-                    <ItemRef :item="b.refs[0]" :size="32" label />
-                    <div class="ml-auto text-right text-xs"><span :class="wrClass(b.wr)" class="font-semibold">{{ pct(b.wr) }}</span> <span class="text-mist-400">· {{ pct(b.pick) }}</span></div>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <div class="eyebrow mb-2">{{ t('cnSpells') }}</div>
-                <div class="flex flex-wrap gap-2">
-                  <div v-for="(s, i) in cn.spells" :key="i" class="flex items-center gap-2 rounded-xl border border-white/[0.05] bg-ink-800/60 p-2">
-                    <WrIcon v-for="x in s.spells" :key="x.slug" :src="spellIcon(x.slug)" :name="x.name" :size="26" />
-                    <span class="text-xs"><span :class="wrClass(s.wr)" class="font-semibold">{{ pct(s.wr) }}</span> <span class="text-mist-400">· {{ pct(s.pick, 0) }}</span></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="mt-5">
-            <div class="eyebrow mb-2">{{ t('cnRunes') }}</div>
-            <div class="grid gap-2 sm:grid-cols-2">
-              <div v-for="(r, i) in cn.runes" :key="i" class="flex items-center gap-2 rounded-xl border border-white/[0.05] bg-ink-800/60 p-2.5">
-                <WrIcon v-for="(x, j) in r.runes" :key="x.slug" :src="runeIcon(x.slug)" :name="x.name" :size="j ? 24 : 32" round class="bg-transparent ring-0" />
-                <div class="ml-auto text-right text-xs">
-                  <div :class="wrClass(r.wr)" class="font-semibold">{{ pct(r.wr) }}</div>
-                  <div class="text-mist-400">{{ pct(r.pick, 0) }}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </div>
         </section>
+
+        <PopularBuilds v-if="popular" :key="c.slug + popular.players" :data="popular" />
 
         <WrcMatchups v-if="wrc" :key="c.slug" :data="wrc" />
 
@@ -258,10 +206,6 @@ const srcNote = computed(() => ({
           <p v-if="m" class="mt-3 text-[11px] leading-relaxed text-mist-400">wildlegends · {{ m.games }} {{ t('games') }} {{ String(m.role || '').toUpperCase() }}</p>
         </section>
 
-        <section v-for="tip in (w.tips || []).filter(x => x.text)" :key="tip.title" class="panel p-4 sm:p-5">
-          <h2 class="panel-title mb-2">{{ tip.title || t('tips') }}</h2>
-          <p class="whitespace-pre-line text-sm leading-relaxed text-mist-300">{{ tip.text }}</p>
-        </section>
       </aside>
     </div>
   </article>

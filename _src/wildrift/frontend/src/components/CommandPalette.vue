@@ -26,7 +26,7 @@ const results = computed(() => {
   const nq = norm(q.value)
   if (!nq) return []
   const champs = db.champions.map(c => ({ kind: 'champion', s: score(c.name, nq), x: c })).filter(r => r.s >= 0)
-  const items = db.items.map(i => ({ kind: 'item', s: score(i.name, nq) - (i.component ? 5 : 0), x: i })).filter(r => r.s >= 0)
+  const items = db.items.map(i => ({ kind: 'item', s: Math.max(score(i.name, nq), i.nameVi ? score(i.nameVi, nq) : -1) - (i.component ? 5 : 0), x: i })).filter(r => r.s >= 0)
   return [...champs.sort((a, b) => b.s - a.s).slice(0, 6), ...items.sort((a, b) => b.s - a.s).slice(0, 8)]
 })
 watch(q, () => { sel.value = 0 })

@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS champ_stats (
     day TEXT, slug TEXT, lane TEXT, position INTEGER, wr REAL, pick REAL, ban REAL,
     PRIMARY KEY (day, slug, lane));
+-- official Tencent ranked stats, one row per day, rank bracket (1 Diamond+ .. 4 Legendary), champion and lane
+CREATE TABLE IF NOT EXISTS tx_stats (
+    day TEXT, bracket TEXT, slug TEXT, lane TEXT, wr REAL, pick REAL, ban REAL, rank INTEGER, tier INTEGER,
+    PRIMARY KEY (day, bracket, slug, lane));
+-- the China top players of each night, kept so "most used builds" can draw on more players than one night's list
+CREATE TABLE IF NOT EXISTS china_snap (
+    day TEXT, champ TEXT, grp TEXT, player TEXT, data TEXT, PRIMARY KEY (day, champ, grp, player));
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT, trigger TEXT, started TEXT, finished TEXT,
     status TEXT, summary TEXT, log TEXT);

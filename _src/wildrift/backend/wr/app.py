@@ -61,7 +61,7 @@ def champion(slug: str):
         raise HTTPException(404, "no such champion")
     with connect() as con:
         d["trend"] = [dict(r) for r in con.execute(
-            "SELECT day, lane, position, wr, pick, ban FROM champ_stats WHERE slug=? ORDER BY day DESC LIMIT 120",
+            "SELECT day, bracket, lane, rank, tier, wr, pick, ban FROM tx_stats WHERE slug=? ORDER BY day DESC LIMIT 600",
             (slug,))]
     return d
 
@@ -72,7 +72,8 @@ def status():
     with connect() as con:
         runs = [dict(r) for r in con.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 30")]
     files = {}
-    for name in ("rpn_items.json", "rpn_champions.json", "wl_champions.json", "china_top.json", "wl_videos.json"):
+    for name in ("rpn_items.json", "rpn_champions.json", "wl_champions.json", "china_top.json", "tencent.json",
+                 "wl_videos.json"):
         p = ROOT / "data" / name
         if p.exists():
             files[name] = p.stat().st_mtime

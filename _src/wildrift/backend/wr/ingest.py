@@ -10,7 +10,7 @@ import json
 import re
 import unicodedata
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from wr.db import connect, set_kv
 from wr.paths import ROOT, SEED
@@ -75,6 +75,47 @@ def load(name, default, seed=False):
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else default
 
 
+TREE_EN = {"domination": "Domination", "precision": "Precision", "resolve": "Resolve", "inspiration": "Inspiration"}
+
+
+def add_rune_board(runes, rune_by, wl_by):
+    """Every rune of the rune page (wildlegends' layout, Portuguese names) into the rune registry, with its
+    description where a guide has one; returns the layout as rune slugs, or None without layout data."""
+    layout = load("wl_rune_layout.json", None)
+    pt_en = {norm(k): v for k, v in (load("wl_names.json", {}).get("rune") or {}).items()}
+    pt_en.setdefault(norm("perseveranca"), "Perseverance")
+    files = {norm(f.stem): f.stem for f in (ROOT / "icons" / "runes").glob("*.png")}
+    descs = {}
+    for w in wl_by.values():
+        for page in w.get("runes") or []:
+            for r in page:
+                if r.get("desc"):
+                    d = {"short": r.get("short"), "desc": r["desc"]}
+                    descs.setdefault(norm(r["name"]), d)
+                    descs.setdefault(RUNE_ALIAS.get(norm(r["name"]), ""), d)  # Summon Aery -> aery
+    for r in runes.values():
+        r.update(descs.get(norm(r["name"]), {}))
+    if not layout:
+        return None
+
+    def slug_of(pt):
+        en = pt_en.get(norm(pt)) or pt
+        n = norm(en)
+        r = rune_by.get(n) or rune_by.get(RUNE_ALIAS.get(n, ""))
+        if not r:
+            stem = files.get(n) or next((v for k, v in files.items() if k in n or n in k), None)
+            slug = stem or re.sub(r"[^a-z0-9]+", "-", en.lower()).strip("-")
+            r = runes.get(slug) or {"slug": slug, "name": en.title() if en.isupper() else en,
+                                    "icon": asset(f"icons/runes/{slug}.png"), **descs.get(n, {})}
+            runes[slug] = r
+            rune_by[n] = r
+        return r["slug"]
+
+    return {"keystones": [slug_of(x) for x in layout["essentialRunes"]],
+            "trees": [{"id": k, "name": TREE_EN.get(k, t.get("label")), "rows": [[slug_of(x) for x in row] for row in t["rows"]]}
+                      for k, t in layout["trees"].items()]}
+
+
 def norm(s):
     s = unicodedata.normalize("NFKD", (s or "").lower().replace("’", "'"))  # K'Santé -> ksante
     return re.sub(r"[^a-z0-9]", "", s)
@@ -119,7 +160,7 @@ def build_items(champs):
                 return by_norm[cand]
         return None
 
-    items, used = {}, set()
+    items, used, wslug = {}, set(), {}
     for w in wrc:
         r = match(w["name"], w["slug"])
         it = dict(r) if r else {"slug": w["slug"], "name": w["name"], "cost": w["cost"], "stats": {},
@@ -135,6 +176,7 @@ def build_items(champs):
         if det:
             it["details"] = det
         items[it["slug"]] = it
+        wslug[w["slug"]] = it["slug"]
     for r in rpn:
         if r["slug"] not in used and r["slug"] not in items:
             items[r["slug"]] = dict(r, rpnUrl=r.get("source"))
@@ -154,6 +196,24 @@ def build_items(champs):
         it["role"], it["time"] = (q[0] if q else None), (q[1] if len(q) > 1 else None)
         it["tags"] = (["boots"] if it["boots"] else []) + ((it.get("wrc") or {}).get("badges") or [])
         it["recent"] = ((it.get("history") or [{}])[0] or {}).get("date") or ""
+    # full wildriftcore item pages (seed/wrc_items.json, from wr.wrc_items): comparisons, champion examples, contexts...
+    wfull = load("wrc_items.json", {}, seed=True).get("items") or {}
+    cslug = {norm(c["slug"]): c["slug"] for c in champs}
+    for ws, x in wfull.items():
+        it = items.get(wslug.get(ws) or ws)
+        if not it:
+            continue
+        for lang in ("en", "vi"):
+            d = x[lang]
+            for cm in d.get("compare", []):
+                cm["vs"] = wslug.get(cm["vs"], cm["vs"])
+            for ex in d.get("examples", []):
+                ex["champ"] = cslug.get(norm(ex.get("champ"))) if ex.get("champ") else None
+            d["relItems"] = [wslug.get(r, r) for r in d.get("relItems", [])]
+            d["relChamps"] = [cslug[norm(r)] for r in d.get("relChamps", []) if norm(r) in cslug]
+        it["wrcFull"] = {"en": x["en"], "vi": x["vi"], "translated": x.get("translated")}
+        if x.get("nameVi"):
+            it["nameVi"] = x["nameVi"]
     for it in items.values():
         for c in it.get("recipe") or []:
             if c["slug"] in items and it["slug"] not in items[c["slug"]]["buildsInto"]:
@@ -211,6 +271,7 @@ def build_champions(champs, items, match_item):
                                                   "icon": asset(f"icons/spells/{x['slug']}.png")})
     rune_by = {norm(r["name"]): r for r in runes.values()}
     spell_by = {norm(s["name"]): s for s in spells.values()}
+    rune_layout = add_rune_board(runes, rune_by, wl_by)
 
     champ_by = {}
     for c in champs:
@@ -233,8 +294,10 @@ def build_champions(champs, items, match_item):
         name = EXTRA_ITEMS.get(name, name)
         r = match_item(name)
         it = items.get(r["slug"]) if r else None
-        return {"slug": it["slug"] if it else None, "name": it["name"] if it else name,
-                "icon": it["icon"] if it else None}
+        if not it:  # not on riftpatchnotes (e.g. the jungle starter Shimmering Spark): an icon saved in overrides/
+            return {"slug": None, "name": name,
+                    "icon": asset(f"icons/overrides/{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.png")}
+        return {"slug": it["slug"], "name": it["name"], "icon": it["icon"]}
 
     def named(reg, name):
         r = reg.get(norm(name)) or reg.get(RUNE_ALIAS.get(norm(name), ""))
@@ -294,6 +357,7 @@ def build_champions(champs, items, match_item):
         vi = wrc_refs(json.loads(fv.read_text(encoding="utf-8"))) if fv.exists() else None
         wrc[norm(en["slug"])] = {"en": en, "vi": vi or en, "translated": bool(vi)}  # cho-gath -> chogath
 
+    tencent = tencent_stats()
     out = {}
     for c in champs:
         c = dict(c)
@@ -333,6 +397,9 @@ def build_champions(champs, items, match_item):
             for rk in w.get("ranks") or []:
                 rk.update(positionN=num(rk.get("position")), wrN=num(rk.get("wr")),
                           pickN=num(rk.get("pick")), banN=num(rk.get("ban")))
+            # free-form author notes (Build Notes, Runes, Change History...): their icons are lost in scraping, which
+            # leaves broken sentences, and what they say is in the structured sections already
+            w.pop("tips", None)
             c["title"] = w.get("title")
             c["wl"] = w
         cl = (classes.get(norm((w or {}).get("riotId"))) or classes.get(norm(c["slug"])) or classes.get(norm(c["name"]))
@@ -353,13 +420,117 @@ def build_champions(champs, items, match_item):
                                                        spells=[named(spell_by, n) for n in p["spells"] if n])
                                                   for p in sorted(v["players"], key=lambda p: p.get("rank") or 99)])
                               for g, v in ch.items()}
+        tx = tencent.get(norm(c["slug"]))
+        if tx:
+            c["tx"] = tx
         for x in c.get("builds", []):
             for lst in (x.get("cores", []), x.get("boots", [])):
                 for b in lst:
                     b["refs"] = [{"slug": s, "name": items[s]["name"] if s in items else s,
                                   "icon": items[s]["icon"] if s in items else None} for s in b.get("items", [])]
         out[c["slug"]] = c
-    return out, runes, spells
+    return out, runes, spells, rune_layout
+
+
+TX_ALIAS = {"monkeyking": "wukong", "nunu": "nunuwillump"}  # Tencent's poster key -> our slug, where they differ
+
+
+def tencent_stats():
+    """{norm(slug): {bracket: {lane: {wr, pick, ban, rank, tier, of}}}} from data/tencent.json (official CN stats)."""
+    t = load("tencent.json", {})
+    heroes = t.get("heroes") or {}
+    out = {}
+    for b, lanes in (t.get("stats") or {}).items():
+        for lane, rows in lanes.items():
+            for r in rows:
+                key = norm((heroes.get(r["id"]) or {}).get("key"))
+                if not key:
+                    continue
+                key = TX_ALIAS.get(key, key)
+                out.setdefault(key, {}).setdefault(b, {})[lane] = {
+                    "wr": r["wr"], "pick": r["pick"], "ban": r["ban"], "rank": r["rank"], "tier": r["tier"], "of": len(rows)}
+    return out
+
+
+BOOTS_HINT = re.compile(r"boots|greaves|treads|steelcaps|shoes", re.I)
+
+
+def popular_builds(con, champions, items, days=30):
+    """Most used builds and item usage from the China top players seen over the last `days` nights.
+
+    Each night's players are kept in china_snap; a player counts once, with the build of the last night they were
+    seen. Win rates are the player's overall rate on the champion, weighted by their games: not the rate of the build
+    itself, which the source does not give."""
+    since = (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
+    rows = con.execute("SELECT day, champ, grp, player, data FROM china_snap WHERE day >= ? ORDER BY day", (since,))
+    latest = {}
+    for r in rows:
+        latest[(r["champ"], r["grp"], r["player"])] = (r["day"], json.loads(r["data"]))
+    groups = {}
+    for (champ, grp, _), (day, p) in latest.items():
+        groups.setdefault((champ, grp), []).append((day, p))
+
+    def ref(x):
+        it = items.get(x.get("slug")) if x.get("slug") else None
+        return {"slug": it["slug"], "name": it["name"], "icon": it["icon"]} if it else x
+
+    def is_boots(x):
+        it = items.get(x.get("slug")) if x.get("slug") else None
+        return bool(it["boots"]) if it else bool(BOOTS_HINT.search(x.get("name") or ""))
+
+    def wr_of(ps):
+        g = sum(p.get("games") or 0 for p in ps)
+        return (round(sum((p.get("games") or 0) * (p.get("wr") or 0) for p in ps) / g, 1) if g else None), g
+
+    out = {}
+    for (champ, grp), lst in groups.items():
+        players = [p for _, p in lst if p.get("items")]
+        if not players:
+            continue
+        n = len(players)
+        builds, usage, boots = {}, {}, {}
+        for p in players:
+            refs = [ref(x) for x in p["items"]]
+            core = [x for x in refs if not is_boots(x)]
+            bt = next((x for x in refs if is_boots(x)), None)
+            key = tuple(x.get("slug") or x["name"] for x in core[:3])
+            if len(key) >= 2:
+                b = builds.setdefault(key, {"items": core[:3], "players": [], "boots": {}})
+                b["players"].append(p)
+                if bt:
+                    b["boots"][bt.get("slug") or bt["name"]] = bt
+            for i, x in enumerate(core):
+                u = usage.setdefault(x.get("slug") or x["name"], {"item": x, "players": [], "slot": [0, 0, 0]})
+                u["players"].append(p)
+                if i < 3:
+                    u["slot"][i] += 1
+            if bt:
+                boots.setdefault(bt.get("slug") or bt["name"], {"item": bt, "players": []})["players"].append(p)
+        blist = []
+        for b in builds.values():
+            wr, g = wr_of(b["players"])
+            blist.append({"items": b["items"], "players": len(b["players"]), "share": round(100 * len(b["players"]) / n, 1),
+                          "wr": wr, "games": g})
+        blist.sort(key=lambda x: (-x["players"], -x["games"]))
+        ilist = []
+        for u in usage.values():
+            wr, g = wr_of(u["players"])
+            ilist.append({"item": u["item"], "players": len(u["players"]), "share": round(100 * len(u["players"]) / n, 1),
+                          "wr": wr, "games": g, "slot": u["slot"]})
+        ilist.sort(key=lambda x: (-x["players"], -x["games"]))
+        bootl = []
+        for u in boots.values():
+            wr, g = wr_of(u["players"])
+            bootl.append({"item": u["item"], "players": len(u["players"]), "share": round(100 * len(u["players"]) / n, 1),
+                          "wr": wr, "games": g})
+        bootl.sort(key=lambda x: (-x["players"], -x["games"]))
+        days_seen = sorted({d for d, _ in lst})
+        out.setdefault(champ, {})[grp] = {"players": n, "since": days_seen[0], "until": days_seen[-1],
+                                          "nights": len(days_seen), "builds": blist[:8], "items": ilist, "boots": bootl[:6]}
+    for c in champions.values():
+        wl = (c.get("wl") or {}).get("wlSlug")
+        if wl and wl in out:
+            c["popular"] = out[wl]
 
 
 def compact_champ(c):
@@ -375,19 +546,22 @@ def compact_champ(c):
                       for r in w.get("ranks") or [] if r.get("role")},
             "cnWr": pop.get("wr"), "cnPick": pop.get("pick"), "hasChina": bool(c.get("china")),
             "hasVideo": bool(c.get("videos")), "traits": c.get("traits"), "bclass": c.get("bclass"),
-            "hasWrc": bool(c.get("wrc"))}
+            "hasWrc": bool(c.get("wrc")), "tx": c.get("tx")}
 
 
 def compact_item(it, champs):
     w = it.get("wrc") or {}
     users = [champs[u["champ"]]["name"] for u in it["users"] if u["pick"] >= 5 and u["champ"] in champs]
-    kw = " ".join([it["name"], it.get("role") or "", " ".join(it["tags"]), " ".join((it.get("stats") or {}).keys()),
+    kw = " ".join([it["name"], it.get("nameVi") or "", it.get("role") or "", " ".join(it["tags"]), " ".join((it.get("stats") or {}).keys()),
                    " ".join(users)]).lower()
     c = it.get("content") or {}
-    return {"slug": it["slug"], "name": it["name"], "cost": it.get("cost"), "icon": it["icon"],
+    wf = it.get("wrcFull") or {}
+    return {"slug": it["slug"], "name": it["name"], "nameVi": it.get("nameVi"), "cost": it.get("cost"), "icon": it["icon"],
             "groups": it["groups"], "role": it.get("role"), "time": it.get("time"), "tags": it["tags"],
             "boots": it["boots"], "lanes": it["lanes"], "component": it["component"], "recent": it["recent"],
-            "summary": {"en": w.get("summary"), "vi": (c.get("summary") or {}).get("vi")} if w.get("summary") else None,
+            "summary": ({"en": (wf.get("en", {}).get("summary") or [w.get("summary")])[0],
+                         "vi": (wf.get("vi", {}).get("summary") or [(c.get("summary") or {}).get("vi")])[0]}
+                        if w.get("summary") or wf else None),
             "hasGuide": bool(it.get("guide") or it.get("content")), "kw": kw}
 
 
@@ -396,7 +570,7 @@ def main():
     if not champs:
         sys.exit("no champion data: run the crawlers first")
     items, match_item = build_items(champs)
-    champions, runes, spells = build_champions(champs, items, match_item)
+    champions, runes, spells, rune_layout = build_champions(champs, items, match_item)
     now = datetime.now(timezone.utc).astimezone()
     patch = None
     for c in champions.values():
@@ -404,7 +578,7 @@ def main():
     bootstrap = {
         "items": sorted((compact_item(it, champions) for it in items.values()), key=lambda x: x["name"]),
         "champions": sorted((compact_champ(c) for c in champions.values()), key=lambda x: x["name"]),
-        "runes": runes, "spells": spells,
+        "runes": runes, "spells": spells, "runeLayout": rune_layout,
         "rules": load("situational.json", {}, seed=True).get("rules", []),
         "meta": {"ingested": now.isoformat(timespec="seconds"), "patch": patch,
                  "items": len(items), "champions": len(champions),
@@ -415,6 +589,22 @@ def main():
     }
     day = now.date().isoformat()
     with connect() as con:
+        snaps = []
+        for c in champions.values():
+            wl = (c.get("wl") or {}).get("wlSlug")
+            for g, v in (c.get("china") or {}).items():
+                d = (v.get("read") or day)[:10]
+                snaps += [(d, wl, g, p["name"], json.dumps({k: p.get(k) for k in ("items", "games", "wr", "points", "rank")},
+                                                            ensure_ascii=False))
+                          for p in v.get("players") or [] if p.get("name")]
+        con.executemany("INSERT OR REPLACE INTO china_snap VALUES (?, ?, ?, ?, ?)", snaps)
+        popular_builds(con, champions, items)
+        txday = load("tencent.json", {}).get("day") or day
+        con.executemany("INSERT OR REPLACE INTO tx_stats VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        [(txday, b, c["slug"], ln, x["wr"], x["pick"], x["ban"], x["rank"], x["tier"])
+                         for c in champions.values() for b, lanes in (c.get("tx") or {}).items() for ln, x in lanes.items()])
+        bootstrap["meta"]["txDay"] = txday
+        bootstrap["meta"]["withTx"] = sum(1 for c in champions.values() if c.get("tx"))
         con.execute("DELETE FROM docs")
         con.executemany("INSERT INTO docs (kind, slug, data) VALUES ('item', ?, ?)",
                         [(s, json.dumps(it, ensure_ascii=False)) for s, it in items.items()])

@@ -4,7 +4,7 @@ Each step runs a crawler as a subprocess (memory is freed after, a crash cannot 
 A failed step does not stop the job: every crawler keeps the last good data for what it could not fetch,
 and ingest runs at the end either way.
 
-    nightly      05:00  CN builds, wildlegends guides + counters, China top, classes, splash, new videos, ingest
+    nightly      05:00  CN builds, wildlegends guides + counters, China top, Tencent stats, classes, splash, new videos, ingest
     patch-check  6 h    riftpatchnotes home page: a new patch name -> run "items"
     items        on patch / by hand: item stats, passives and patch history, ingest
 """
@@ -29,6 +29,7 @@ STEPS = {
     "champions": ["wr.crawlers.champions", "--refresh"],
     "wildlegends": ["wr.crawlers.wildlegends", "--refresh"],
     "china": ["wr.crawlers.china"],
+    "tencent": ["wr.crawlers.tencent"],
     "splash": ["wr.crawlers.splash"],
     "classes": ["wr.crawlers.classes"],
     "videos": ["wr.crawlers.wildlegends", "--videos", "all"],
@@ -40,12 +41,12 @@ STEPS = {
     "wildlegends-cached": ["wr.crawlers.wildlegends"],
 }
 JOBS = {
-    "nightly": ["champions", "wildlegends", "china", "classes", "splash", "videos", "ingest"],
+    "nightly": ["champions", "wildlegends", "china", "tencent", "classes", "splash", "videos", "ingest"],
     "items": ["items", "ingest"],
     "ingest": ["ingest"],
-    "china": ["china", "ingest"],
+    "china": ["china", "tencent", "ingest"],
     # first start of an empty install (e.g. a fresh Umbrel app): everything, items first
-    "first-run": ["items-cached", "champions-cached", "wildlegends-cached", "china", "classes", "splash", "videos",
+    "first-run": ["items-cached", "champions-cached", "wildlegends-cached", "china", "tencent", "classes", "splash", "videos",
                   "ingest"],
 }
 COOLDOWN = timedelta(minutes=30)  # a manual run of the same job is refused this soon after the last one

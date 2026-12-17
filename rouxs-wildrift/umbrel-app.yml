@@ -2,25 +2,27 @@ manifestVersion: 1
 id: rouxs-wildrift
 name: Wild Rift Companion
 tagline: Tra cứu build, trang bị, khắc chế Wild Rift lúc đang chơi
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.1.3
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.2.0
 category: gaming
-version: "0.1.3"
+version: "0.2.0"
 port: 2990
 description: >-
   Web app tra cứu Wild Rift cho cả nhà, mở trên điện thoại khi đang chơi.
 
 
-  - Tướng: build theo đường, thống kê Kim Cương+ server Trung Quốc, top build người chơi Trung Quốc,
-  thứ tự kỹ năng, video kỹ năng, khắc chế.
+  - Tướng: tỉ lệ thắng/chọn/cấm chính thức của Tencent theo đường và bậc rank, build, bảng ngọc,
+  build phổ biến và top build người chơi Trung Quốc, thứ tự kỹ năng, video kỹ năng, khắc chế.
 
-  - Trang bị: chỉ số, nội tại, công thức, lịch sử buff/nerf, so sánh 2–3 món.
+  - Trang bị: chỉ số, nội tại, công thức, khi nào nên mua, so sánh với món khác, lịch sử buff/nerf.
 
   - Đối đầu: chọn tướng mình và đội địch, gợi ý đồ theo tình huống.
 
   - Tự cập nhật mỗi đêm lúc 05:00 (giờ Singapore), chỉ số trang bị cập nhật khi có patch mới.
 
 
-  Lần đầu cài, app tự tải toàn bộ dữ liệu (khoảng 20–30 phút). Video kỹ năng không tự tải: chép tay vào app data (deploy/upload-seed.py --videos). App không phát video từ Riot.
+  Dữ liệu nằm ở /Home/WildRift (gỡ app không mất). Tạo sẵn thư mục này trước khi cài. Lần đầu cài, app tự tải toàn bộ
+  dữ liệu (khoảng 20–30 phút). Video kỹ năng không tự tải: chép tay vào /Home/WildRift/videos (deploy/upload-seed.py --videos).
+  App không phát video từ Riot.
   Không cần đăng nhập Umbrel: ai trong mạng nhà (hoặc qua Tailscale) mở được.
 developer: rouxsparrow
 website: https://github.com/rouxsparrow/umbrel-tools
@@ -30,15 +32,12 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
+  0.2.0: dữ liệu chuyển ra /Home/WildRift; tỉ lệ thắng/chọn/cấm chính thức của Tencent theo 4 bậc rank; khối Build phổ biến
+  và bảng Trang bị từ top người chơi Trung Quốc; bảng ngọc có mô tả khi rê/chạm; trang item có so sánh, tướng tiêu biểu,
+  tên tiếng Việt; bỏ tab build riftpatchnotes.
   0.1.3: nhận video kỹ năng chép tay cho tướng không có trong danh sách của wildlegends (Hwei, Cho'Gath, Rek'Sai, Sylas, Taliyah).
   0.1.2: chỉ phát video kỹ năng đã có trên Umbrel, không phát từ Riot.
   0.1.1: không tự tải video kỹ năng (chép tay từ máy khác); lần crawl đầu bị ngắt giữa chừng thì chạy tiếp từ trang đã lưu.
-# Trang crawl, video và ảnh tải lại được: không đưa vào Umbrel Backups
-backupIgnore:
-  - data/cache
-  - data/videos
-  - data/splash
-  - data/logs
 dependencies: []
 path: ""
 defaultUsername: ""

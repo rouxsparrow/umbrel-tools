@@ -1,19 +1,21 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { db, norm, pins, togglePin } from '../store'
+import { db, norm, pins, togglePin, txOf } from '../store'
 import { t, LANES, laneName, wrClass, pct } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
+import BracketPicker from '../components/BracketPicker.vue'
 
 const lane = ref(sessionStorage.getItem('wr-lane') || '')
 const sort = ref(sessionStorage.getItem('wr-csort') || 'rank')
 const q = ref('')
 watch([lane, sort], () => { sessionStorage.setItem('wr-lane', lane.value); sessionStorage.setItem('wr-csort', sort.value) })
 
-// With a lane picked, rank and rates are that lane's; otherwise the champion's main lane.
-const rk = c => (lane.value && c.ranks?.[lane.value]) || c.rank || {}
+// Official Tencent stats in the chosen rank bracket. With a lane picked, that lane's; otherwise the champion's main lane.
+const rk = c => txOf(c, lane.value) || {}
 const sorters = {
   name: (a, b) => a.name.localeCompare(b.name),
-  rank: (a, b) => (rk(a).position ?? 999) - (rk(b).position ?? 999) || (rk(b).wr ?? 0) - (rk(a).wr ?? 0),
+  // tier first (T0 best), then the place in the lane relative to the lane's size
+  rank: (a, b) => (rk(a).tier ?? 9) - (rk(b).tier ?? 9) || (rk(a).rank ?? 999) / (rk(a).of || 1) - (rk(b).rank ?? 999) / (rk(b).of || 1),
   wr: (a, b) => (rk(b).wr ?? 0) - (rk(a).wr ?? 0),
   pick: (a, b) => (rk(b).pick ?? 0) - (rk(a).pick ?? 0),
   ban: (a, b) => (rk(b).ban ?? 0) - (rk(a).ban ?? 0),
@@ -21,7 +23,7 @@ const sorters = {
 const list = computed(() => {
   const nq = norm(q.value)
   return db.champions
-    .filter(c => !lane.value || c.lanes.includes(lane.value) || c.main === lane.value)
+    .filter(c => !lane.value || rk(c).lane)
     .filter(c => !nq || norm(c.name).includes(nq) || norm(c.title).includes(nq))
     .slice().sort(sorters[sort.value])
 })
@@ -35,6 +37,8 @@ const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug 
         <div class="eyebrow mb-1">Patch {{ db.meta.patch }} · {{ db.meta.champions }} {{ t('champions').toLowerCase() }}</div>
         <h1 class="font-display text-3xl font-bold uppercase tracking-wide text-mist-100 sm:text-4xl">{{ t('champions') }}</h1>
       </div>
+      <div class="flex flex-wrap items-center gap-3">
+      <BracketPicker />
       <label class="flex items-center gap-2 text-sm text-mist-400">
         {{ t('sortBy') }}
         <select v-model="sort" class="rounded-lg border border-white/10 bg-ink-800 px-2.5 py-1.5 text-mist-100 outline-none">
@@ -45,6 +49,7 @@ const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug 
           <option value="name">{{ t('name') }}</option>
         </select>
       </label>
+      </div>
     </div>
 
     <div v-if="pinned.length" class="mb-6">
@@ -73,8 +78,8 @@ const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug 
             <span class="truncate font-semibold text-mist-100">{{ c.name }}</span>
           </div>
           <div class="truncate text-xs text-mist-400">{{ laneName(rk(c).lane || c.main || c.lanes[0]) }}</div>
-          <div v-if="rk(c).position" class="mt-1 flex items-baseline gap-2 text-xs">
-            <span class="font-display text-sm font-bold text-gold-300">#{{ rk(c).position }}</span>
+          <div v-if="rk(c).rank" class="mt-1 flex items-baseline gap-2 text-xs">
+            <span class="font-display text-sm font-bold text-gold-300">T{{ rk(c).tier }}</span>
             <span :class="wrClass(rk(c).wr)" class="font-semibold">{{ pct(rk(c).wr) }}</span>
             <span class="text-mist-400">{{ t('ban') }} {{ pct(rk(c).ban, 0) }}</span>
           </div>
