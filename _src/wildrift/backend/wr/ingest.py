@@ -197,7 +197,9 @@ def build_items(champs):
         it["tags"] = (["boots"] if it["boots"] else []) + ((it.get("wrc") or {}).get("badges") or [])
         it["recent"] = ((it.get("history") or [{}])[0] or {}).get("date") or ""
     # full wildriftcore item pages (seed/wrc_items.json, from wr.wrc_items): comparisons, champion examples, contexts...
-    wfull = load("wrc_items.json", {}, seed=True).get("items") or {}
+    wraw = load("wrc_items.json", {}, seed=True)
+    wfull = wraw.get("items") or {}
+    vi_names = {norm(k): v for k, v in (wraw.get("names") or {}).items()}
     cslug = {norm(c["slug"]): c["slug"] for c in champs}
     for ws, x in wfull.items():
         it = items.get(wslug.get(ws) or ws)
@@ -214,6 +216,9 @@ def build_items(champs):
         it["wrcFull"] = {"en": x["en"], "vi": x["vi"], "translated": x.get("translated")}
         if x.get("nameVi"):
             it["nameVi"] = x["nameVi"]
+    for it in items.values():
+        if not it.get("nameVi") and norm(it["name"]) in vi_names:
+            it["nameVi"] = vi_names[norm(it["name"])]
     for it in items.values():
         for c in it.get("recipe") or []:
             if c["slug"] in items and it["slug"] not in items[c["slug"]]["buildsInto"]:

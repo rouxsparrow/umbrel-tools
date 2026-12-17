@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, getJSON, norm, lang, itemBy } from '../store'
+import { db, getJSON, norm, lang, itemBy, itemName } from '../store'
 import { t, L, LANES, laneName, statName, timeName, TIMES } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
 import ItemDetail from '../components/ItemDetail.vue'
@@ -21,9 +21,9 @@ const list = computed(() => {
     (!f.value.lane || i.lanes.includes(f.value.lane)) &&
     (!f.value.time || i.time === f.value.time) &&
     f.value.stat.every(s => i.groups.includes(s)) &&
-    (!nq || norm(i.kw).includes(nq) || norm(i.name).includes(nq)))
+    (!nq || norm(i.kw).includes(nq) || norm(i.name).includes(nq) || norm(i.nameVi || '').includes(nq)))
   const s = f.value.sort
-  return out.sort(s === 'cost' ? (a, b) => (b.cost || 0) - (a.cost || 0) : s === 'recent' ? (a, b) => (b.recent || '').localeCompare(a.recent || '') : (a, b) => a.name.localeCompare(b.name))
+  return out.sort(s === 'cost' ? (a, b) => (b.cost || 0) - (a.cost || 0) : s === 'recent' ? (a, b) => (b.recent || '').localeCompare(a.recent || '') : (a, b) => itemName(a).localeCompare(itemName(b), 'vi'))
 })
 const short = i => i.summary ? (lang.value === 'vi' && i.summary.vi ? i.summary.vi : i.summary.en) : ''
 
@@ -95,7 +95,7 @@ onBeforeUnmount(() => { document.body.style.overflow = '' })
         <WrIcon :src="i.icon" :name="i.name" :size="52" class="rounded-xl group-hover:ring-gold-400/60" />
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline gap-2 pr-6">
-            <span class="truncate font-semibold text-mist-100">{{ i.name }}</span>
+            <span class="truncate font-semibold text-mist-100">{{ itemName(i) }}</span>
             <span class="shrink-0 text-xs font-semibold text-gold-300">{{ i.cost }}</span>
           </div>
           <div class="mb-1 flex flex-wrap gap-1 text-[10px]">
@@ -126,7 +126,7 @@ onBeforeUnmount(() => { document.body.style.overflow = '' })
           <div class="mb-4 flex items-center justify-between"><h2 class="panel-title">{{ t('compare') }}</h2><button @click="cmpOpen = false" class="chip">{{ t('close') }} ✕</button></div>
           <table class="w-full text-sm">
             <thead><tr><th></th><th v-for="d in cmpDocs" :key="d.slug" class="p-2 text-center align-bottom">
-              <WrIcon :src="d.icon" :name="d.name" :size="48" class="mx-auto mb-1" /><div class="font-semibold text-mist-100">{{ d.name }}</div></th></tr></thead>
+              <WrIcon :src="d.icon" :name="d.name" :size="48" class="mx-auto mb-1" /><div class="font-semibold text-mist-100">{{ itemName(d) }}</div></th></tr></thead>
             <tbody>
               <tr v-for="r in cmpRows" :key="r.k" class="border-t border-white/[0.06]">
                 <td class="py-2 pr-2 text-mist-400">{{ r.k }}</td>

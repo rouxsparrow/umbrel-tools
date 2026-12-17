@@ -113,6 +113,7 @@ def parse(item):
     d["mistakes"] = bullets(s.get("mistakes", []))
     d["contexts"] = [{"title": x["title"], "text": x["text"]} for x in titled(s.get("contexts", []))]
     d["family"] = " · ".join(clean(l) for l in s.get("family", []) if not l.startswith("["))
+    d["path"] = [clean(x) for x in " ".join(s.get("path", [])).split("→") if clean(x)]
     d["relItems"] = list(dict.fromkeys(ITEM_URL.findall(" ".join(s.get("relItems", [])))))
     d["relChamps"] = list(dict.fromkeys(CHAMP_URL.findall(" ".join(s.get("relChamps", [])))))
     faq, q = [], None
@@ -148,12 +149,42 @@ def main():
                           file=sys.stderr)
         out[it["slug"]] = {"name": it["name"], "nameVi": vi.get(it["slug"], {}).get("name"), "en": e, "vi": v or e,
                            "translated": bool(v)}
-    data = {"updated": datetime.now().date().isoformat(), "items": out}
+    # Vietnamese names of every item the pages mention (the item itself, its build path, the items it is compared with),
+    # keyed by the English name: the app shows them in Vietnamese mode, components included
+    names = {}
+    for x in out.values():
+        if x["nameVi"]:
+            names[x["name"]] = x["nameVi"]
+        e, v = x["en"], x["vi"]
+        if x["translated"]:
+            if len(e.get("path", [])) == len(v.get("path", [])):
+                names.update({a: b for a, b in zip(e.get("path", []), v.get("path", [])) if a != b})
+            for a, b in zip(e.get("compare", []), v.get("compare", [])):
+                if a["vs"] == b["vs"] and a["vsName"] != b["vsName"]:
+                    names[a["vsName"]] = b["vsName"]
+    # the boots article: tier 2 boots as "### Name" headings, tier 3 in a table "| ...III Name 2200 g | From | ..."
+    if "boots" in vi:
+        def boots_names(md):
+            heads = [l[4:].strip() for l in md.split("\n") if l.startswith("### ")]
+            rows = []
+            for l in md.split("\n"):
+                c = [x.strip() for x in l.split("|")[1:-1]]
+                m = re.search(r"III\s+(.+?)\s+\d+\s*g$", IMG.sub("", c[0])) if len(c) > 1 else None
+                if m:
+                    rows += [m.group(1), c[1]]
+            return heads + rows
+        be = boots_names(next(i for i in en["items"] if i["slug"] == "boots")["markdown"])
+        bv = boots_names(vi["boots"]["markdown"])
+        if len(be) == len(bv):
+            names.update({a: b for a, b in zip(be, bv) if a != b})
+        else:
+            print(f"boots: {len(be)} names in English, {len(bv)} in Vietnamese: skipped", file=sys.stderr)
+    data = {"updated": datetime.now().date().isoformat(), "items": out, "names": names}
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     n = lambda k: sum(1 for x in out.values() if x["en"].get(k))
     print(f"wrc items: {len(out)} items ({sum(x['translated'] for x in out.values())} with Vietnamese), "
           f"compare {n('compare')}, examples {n('examples')}, mistakes {n('mistakes')}, contexts {n('contexts')}, "
-          f"faq {n('faq')}; skipped {skipped}")
+          f"faq {n('faq')}, {len(names)} Vietnamese names; skipped {skipped}")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 <script setup>
 // Everything about one item: when to buy, strategy, stats, passives, recipe, who builds it, FAQ, patch history.
 import { computed, ref } from 'vue'
-import { lang, itemBy, champBy } from '../store'
+import { lang, itemBy, champBy, itemName } from '../store'
 import { t, L, laneName, timeName, wrClass, pct, statName } from '../i18n'
 import WrIcon from './WrIcon.vue'
 import ItemRef from './ItemRef.vue'
@@ -43,8 +43,8 @@ const typeTone = ty => (/buff/i.test(ty) ? 'bg-win/15 text-win' : /nerf/i.test(t
     <header class="flex items-start gap-4">
       <WrIcon :src="it.icon" :name="it.name" :size="72" class="rounded-2xl ring-2 ring-gold-500/50" />
       <div class="min-w-0 flex-1">
-        <h2 class="font-display text-3xl font-bold uppercase leading-tight tracking-wide text-white">{{ it.name }}</h2>
-        <div v-if="it.nameVi && !en && it.nameVi !== it.name" class="text-sm text-mist-300">{{ it.nameVi }}</div>
+        <h2 class="font-display text-3xl font-bold uppercase leading-tight tracking-wide text-white">{{ itemName(it) }}</h2>
+        <div v-if="itemName(it) !== it.name" class="text-sm text-mist-300">{{ it.name }}</div>
         <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <span v-if="it.cost" class="font-semibold text-gold-300">{{ it.cost }} {{ t('gold') }}</span>
           <span v-if="it.time" class="rounded-full bg-hex-400/15 px-2 py-0.5 text-xs text-hex-300">{{ timeName(it.time) }}</span>

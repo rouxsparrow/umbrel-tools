@@ -2,7 +2,7 @@
 // Quick search: ⌘K / Ctrl+K or "/" anywhere. Champions and items, arrow keys + Enter.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { db, norm } from '../store'
+import { db, norm, itemName } from '../store'
 import { t, laneName } from '../i18n'
 import WrIcon from './WrIcon.vue'
 
@@ -65,7 +65,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               :class="sel === i ? 'bg-white/[0.07]' : ''">
               <WrIcon :src="r.x.icon" :name="r.x.name" :size="34" :round="r.kind === 'champion'" />
               <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium text-mist-100">{{ r.x.name }}</span>
+                <span class="block truncate font-medium text-mist-100">{{ r.kind === 'item' ? itemName(r.x) : r.x.name }}</span>
                 <span class="block truncate text-xs text-mist-400">
                   {{ r.kind === 'champion' ? r.x.lanes.map(laneName).join(' · ') : (r.x.cost ? r.x.cost + ' ' + t('gold') : '') }}
                 </span>

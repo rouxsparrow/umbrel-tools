@@ -25,6 +25,11 @@ export function txOf(c, lane) {
 export const db = reactive({ ready: false, error: null, items: [], champions: [], runes: {}, spells: {}, meta: {} })
 export const itemBy = computed(() => Object.fromEntries(db.items.map(i => [i.slug, i])))
 export const champBy = computed(() => Object.fromEntries(db.champions.map(c => [c.slug, c])))
+// an item's name in the chosen language: the Vietnamese one from the wildriftcore translation when there is one
+export const itemName = x => {
+  const i = (x?.slug && itemBy.value[x.slug]) || x
+  return (lang.value === 'vi' && i?.nameVi) || x?.name || i?.name || ''
+}
 
 export async function loadBootstrap() {
   try {
