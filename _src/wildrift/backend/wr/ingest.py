@@ -219,6 +219,11 @@ def build_items(champs):
     for it in items.values():
         if not it.get("nameVi") and norm(it["name"]) in vi_names:
             it["nameVi"] = vi_names[norm(it["name"])]
+    # names the wildriftcore translation lacks (mostly components), looked up once on wildriftmeta.com/vi
+    extra_vi = load("item_names_vi.json", {}, seed=True).get("names") or {}
+    for it in items.values():
+        if not it.get("nameVi") and extra_vi.get(it["slug"]):
+            it["nameVi"] = extra_vi[it["slug"]]
     for it in items.values():
         for c in it.get("recipe") or []:
             if c["slug"] in items and it["slug"] not in items[c["slug"]]["buildsInto"]:
