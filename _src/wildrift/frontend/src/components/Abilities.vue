@@ -1,5 +1,5 @@
 <script setup>
-// Ability preview video (Riot clips, saved locally when downloaded) + ability descriptions + skill order.
+// Ability preview video (Riot clips saved in videos/, never streamed from Riot) + ability descriptions + skill order.
 import { computed, ref, watch } from 'vue'
 import { t, skillName } from '../i18n'
 import WrIcon from './WrIcon.vue'
@@ -10,7 +10,7 @@ const skills = computed(() => Object.fromEntries(((p.champ.wl || {}).skills || [
 const keys = computed(() => KEYS.filter(k => skills.value[k] || (p.champ.videos || {})[k]))
 const cur = ref('q')
 watch(() => p.champ.slug, () => { cur.value = keys.value.includes('q') ? 'q' : keys.value[0] }, { immediate: true })
-const video = computed(() => { const v = (p.champ.videos || {})[cur.value]; return v ? v.local || v.url : null })
+const video = computed(() => { const v = (p.champ.videos || {})[cur.value]; return v?.local || null })
 const skill = computed(() => skills.value[cur.value])
 // Safari only autoplays when the element is muted before playback starts; Vue sets `muted` as a property
 // after creation, so set it on mount and start playback ourselves.

@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-wildrift
 name: Wild Rift Companion
 tagline: Tra cứu build, trang bị, khắc chế Wild Rift lúc đang chơi
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.1.1
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.1.2
 category: gaming
-version: "0.1.1"
+version: "0.1.2"
 port: 2990
 description: >-
   Web app tra cứu Wild Rift cho cả nhà, mở trên điện thoại khi đang chơi.
@@ -20,7 +20,7 @@ description: >-
   - Tự cập nhật mỗi đêm lúc 05:00 (giờ Singapore), chỉ số trang bị cập nhật khi có patch mới.
 
 
-  Lần đầu cài, app tự tải toàn bộ dữ liệu (khoảng 20–30 phút). Video kỹ năng không tự tải: chép tay vào app data, video nào chưa có thì trang phát thẳng từ Riot.
+  Lần đầu cài, app tự tải toàn bộ dữ liệu (khoảng 20–30 phút). Video kỹ năng không tự tải: chép tay vào app data (deploy/upload-seed.py --videos). App không phát video từ Riot.
   Không cần đăng nhập Umbrel: ai trong mạng nhà (hoặc qua Tailscale) mở được.
 developer: rouxsparrow
 website: https://github.com/rouxsparrow/umbrel-tools
@@ -30,6 +30,7 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
+  0.1.2: chỉ phát video kỹ năng đã có trên Umbrel, không phát từ Riot.
   0.1.1: không tự tải video kỹ năng (chép tay từ máy khác); lần crawl đầu bị ngắt giữa chừng thì chạy tiếp từ trang đã lưu.
 # Trang crawl, video và ảnh tải lại được: không đưa vào Umbrel Backups
 backupIgnore:

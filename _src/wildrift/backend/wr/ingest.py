@@ -306,7 +306,8 @@ def build_champions(champs, items, match_item):
         vk = vid_by.get(norm(c["slug"])) or vid_by.get(norm(c["name"])) or next(
             (v for k, v in vid_by.items() if k.startswith(norm(c["slug"].split("-")[0]))), None)
         if vk:
-            c["videos"] = {k: {"url": u, "local": asset(f"videos/{vk}-{k}.mp4")} for k, u in videos[vk].items()}
+            # only clips saved in videos/: the app never streams from Riot
+            c["videos"] = {k: {"local": f} for k in videos[vk] if (f := asset(f"videos/{vk}-{k}.mp4"))} or None
         w = find_wl(c)
         if w:
             w = json.loads(json.dumps(w))

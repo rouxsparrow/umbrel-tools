@@ -86,7 +86,7 @@ Web app tra cứu League of Legends: Wild Rift cho người trong nhà (tướng
 - **Seed không nằm trong repo:** nội dung tự soạn/dịch và dữ liệu wildriftcore (chỉ dùng cá nhân) chép tay vào
   `app-data/rouxs-wildrift/data/seed/`. Thiếu seed thì app vẫn chạy, chỉ thiếu phần tiếng Việt và phần wildriftcore.
 - Code gốc phát triển ở repo khác; cập nhật bằng `deploy/sync-to-store.sh` rồi tăng `VERSION` + tag image trong compose.
-- **Video kỹ năng không tự tải** (`WR_AUTO_VIDEOS: "0"`): chép tay vào `data/videos/`; video chưa có thì trang phát thẳng từ Riot.
+- **Video kỹ năng không tự tải** (`WR_AUTO_VIDEOS: "0"`): chép tay vào `data/videos/` (`deploy/upload-seed.py --videos`); app chỉ phát video có trong thư mục này, không phát từ Riot.
 - Không đưa vào Umbrel Backups: `data/cache`, `data/videos`, `data/splash`, `data/logs` (tải lại được).
 
 ### Bindery (`rouxs-bindery`)

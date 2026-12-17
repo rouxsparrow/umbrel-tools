@@ -22,7 +22,7 @@ const D = {
   abilities: ['Kỹ năng', 'Abilities'], skillOrder: ['Thứ tự nâng kỹ năng', 'Skill order'],
   tips: ['Mẹo', 'Tips'], lane: ['Đường', 'Lane'], mainLane: ['đường chính', 'main lane'],
   noData: ['Chưa có dữ liệu', 'No data'],
-  firstCrawl: ['App đang tải dữ liệu lần đầu (khoảng 30–60 phút, video tải sau cùng). Trang tự hiện khi xong.', 'The first data crawl is running (about 30–60 minutes, videos last). The app appears when it is done.'],
+  firstCrawl: ['App đang tải dữ liệu lần đầu (khoảng 20–30 phút). Trang tự hiện khi xong.', 'The first data crawl is running (about 20–30 minutes). The app appears when it is done.'],
   firstCrawlLink: ['Xem tiến độ', 'See progress'], loading: ['Đang tải…', 'Loading…'], back: ['Quay lại', 'Back'],
   close: ['Đóng', 'Close'], showMore: ['Xem thêm', 'Show more'], showLess: ['Thu gọn', 'Show less'],
   stats: ['Chỉ số', 'Stats'], passives: ['Nội tại / kích hoạt', 'Passives / actives'],
