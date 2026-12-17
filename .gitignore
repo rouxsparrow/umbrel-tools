@@ -7,3 +7,5 @@ rouxs-automation-tools/data/*
 !rouxs-automation-tools/data/.gitkeep
 rouxs-bindery/data/*
 !rouxs-bindery/data/.gitkeep
+rouxs-wildrift/data/*
+!rouxs-wildrift/data/.gitkeep

@@ -1,0 +1,38 @@
+import { reactive, ref, watch, computed } from 'vue'
+
+export const lang = ref(localStorage.getItem('wr-lang') || 'vi')
+watch(lang, v => localStorage.setItem('wr-lang', v))
+
+export const pins = ref(JSON.parse(localStorage.getItem('wr-pins') || '[]'))
+watch(pins, v => localStorage.setItem('wr-pins', JSON.stringify(v)), { deep: true })
+export const togglePin = slug => {
+  const i = pins.value.indexOf(slug)
+  i >= 0 ? pins.value.splice(i, 1) : pins.value.unshift(slug)
+}
+
+export const db = reactive({ ready: false, error: null, items: [], champions: [], runes: {}, spells: {}, meta: {} })
+export const itemBy = computed(() => Object.fromEntries(db.items.map(i => [i.slug, i])))
+export const champBy = computed(() => Object.fromEntries(db.champions.map(c => [c.slug, c])))
+
+export async function loadBootstrap() {
+  try {
+    const r = await fetch('/api/bootstrap')
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText)
+    Object.assign(db, await r.json(), { ready: true, error: null })
+  } catch (e) {
+    db.error = String(e.message || e)
+    setTimeout(loadBootstrap, 60_000) // first crawl still running: try again in a minute
+  }
+}
+
+const cache = new Map()
+export async function getJSON(url) {
+  if (cache.has(url)) return cache.get(url)
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(r.status === 404 ? 'not found' : r.statusText)
+  const d = await r.json()
+  cache.set(url, d)
+  return d
+}
+
+export const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '')

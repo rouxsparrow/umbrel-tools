@@ -1,0 +1,43 @@
+manifestVersion: 1
+id: rouxs-wildrift
+name: Wild Rift Companion
+tagline: Tra cứu build, trang bị, khắc chế Wild Rift lúc đang chơi
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.1.0
+category: gaming
+version: "0.1.0"
+port: 2990
+description: >-
+  Web app tra cứu Wild Rift cho cả nhà, mở trên điện thoại khi đang chơi.
+
+
+  - Tướng: build theo đường, thống kê Kim Cương+ server Trung Quốc, top build người chơi Trung Quốc,
+  thứ tự kỹ năng, video kỹ năng, khắc chế.
+
+  - Trang bị: chỉ số, nội tại, công thức, lịch sử buff/nerf, so sánh 2–3 món.
+
+  - Đối đầu: chọn tướng mình và đội địch, gợi ý đồ theo tình huống.
+
+  - Tự cập nhật mỗi đêm lúc 05:00 (giờ Singapore), chỉ số trang bị cập nhật khi có patch mới.
+
+
+  Lần đầu cài, app tự tải toàn bộ dữ liệu (khoảng 30–60 phút, ~2 GB video kỹ năng).
+  Không cần đăng nhập Umbrel: ai trong mạng nhà (hoặc qua Tailscale) mở được.
+developer: rouxsparrow
+website: https://github.com/rouxsparrow/umbrel-tools
+submitter: rouxsparrow
+submission: https://github.com/rouxsparrow/umbrel-tools
+repo: https://github.com/rouxsparrow/umbrel-tools
+support: https://github.com/rouxsparrow/umbrel-tools/issues
+gallery: []
+releaseNotes: >-
+  Bản đầu tiên.
+# Trang crawl, video và ảnh tải lại được: không đưa vào Umbrel Backups
+backupIgnore:
+  - data/cache
+  - data/videos
+  - data/splash
+  - data/logs
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

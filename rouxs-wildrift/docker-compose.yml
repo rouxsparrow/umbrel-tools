@@ -1,0 +1,24 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # <app-id>_<service>_1
+      APP_HOST: rouxs-wildrift_web_1
+      APP_PORT: 8790
+      # Người trong nhà mở thẳng, không cần mật khẩu Umbrel. App chỉ cho xem, không có dữ liệu cá nhân.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.1.0
+    restart: on-failure
+    init: true
+    user: "1000:1000"
+    environment:
+      WR_DATA_DIR: /data
+      # Nội dung tự soạn/dịch: không nằm trong image, chép vào app-data/rouxs-wildrift/data/seed
+      WR_SEED_DIR: /data/seed
+      WR_TZ: Asia/Singapore
+      WR_NIGHTLY_HOUR: "5"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data

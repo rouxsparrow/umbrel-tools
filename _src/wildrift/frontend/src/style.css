@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Barlow Condensed", "Inter Variable", sans-serif;
+
+  --color-ink-950: #07080f;
+  --color-ink-900: #0a0c16;
+  --color-ink-850: #0e1120;
+  --color-ink-800: #12162a;
+  --color-ink-700: #1a1f3a;
+  --color-ink-600: #252b4d;
+  --color-ink-500: #363e66;
+  --color-mist-400: #8b93b8;
+  --color-mist-300: #a9b0d0;
+  --color-mist-200: #ccd2ea;
+  --color-mist-100: #eceffa;
+
+  --color-gold-300: #f6dc9a;
+  --color-gold-400: #f0c66e;
+  --color-gold-500: #d9a441;
+  --color-gold-600: #a97a26;
+  --color-hex-300: #8ae6f5;
+  --color-hex-400: #4fd2ea;
+  --color-hex-500: #1fb3d1;
+  --color-win: #4ade80;
+  --color-loss: #f87171;
+  --color-even: #facc15;
+}
+
+@layer base {
+  html { background: var(--color-ink-900); color: var(--color-mist-200); -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100dvh; font-feature-settings: "tnum" 1, "cv11" 1; }
+  ::selection { background: color-mix(in oklab, var(--color-gold-500) 40%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-ink-600) transparent; }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-white/[0.06] bg-ink-850/80;
+    box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.6);
+  }
+  .panel-title {
+    @apply font-display text-[15px] font-bold uppercase tracking-[0.14em] text-mist-100;
+  }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400; }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-ink-800 px-3 py-1.5
+      text-[13px] font-medium text-mist-300 transition hover:border-white/20 hover:text-mist-100;
+  }
+  .chip-on { @apply border-gold-500/60 bg-gold-500/15 text-gold-300; }
+  .icon-tile { @apply shrink-0 rounded-lg bg-ink-700 object-cover ring-1 ring-white/10; }
+  .gold-text {
+    background: linear-gradient(180deg, var(--color-gold-300), var(--color-gold-500));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .glow-gold { box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-gold-500) 55%, transparent), 0 0 24px -6px color-mix(in oklab, var(--color-gold-500) 60%, transparent); }
+  .prose-tight p + p { margin-top: 0.6em; }
+}
+
+.fade-enter-active, .fade-leave-active { transition: opacity .18s ease, transform .18s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(6px) scale(.99); }

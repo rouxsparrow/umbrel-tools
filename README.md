@@ -74,6 +74,20 @@ Các tác vụ tự động nhỏ trên Umbrel; sau này thêm tác vụ mới v
 - Tạo OAuth client: xem `runbooks/youtube-oauth.md` trong repo Homelab (không nằm trong store).
 - Container chạy root để xoá được file trên thẻ exFAT; ffmpeg chạy `nice -n 19`, worker `nice 10`.
 
+### Wild Rift Companion (`rouxs-wildrift`)
+
+Web app tra cứu League of Legends: Wild Rift cho người trong nhà (tướng, build, trang bị, khắc chế, đối đầu). Port 2990.
+
+- **Không bắt đăng nhập Umbrel** (`PROXY_AUTH_ADD: "false"`): mở `http://umbrel.local:2990` trong nhà hoặc `http://umbrel:2990`
+  qua Tailscale. App chỉ cho xem, không chứa dữ liệu cá nhân.
+- **Image chỉ có code** (`_src/wildrift`, FastAPI + SQLite, giao diện Vue build sẵn trong image). Lần đầu chạy app tự crawl
+  toàn bộ (riftpatchnotes, wildlegends, Data Dragon, video kỹ năng của Riot ~2 GB), sau đó mỗi đêm 05:00 (giờ Singapore);
+  chỉ số trang bị crawl lại khi riftpatchnotes có patch mới (kiểm tra 6 giờ/lần).
+- **Seed không nằm trong repo:** nội dung tự soạn/dịch và dữ liệu wildriftcore (chỉ dùng cá nhân) chép tay vào
+  `app-data/rouxs-wildrift/data/seed/`. Thiếu seed thì app vẫn chạy, chỉ thiếu phần tiếng Việt và phần wildriftcore.
+- Code gốc phát triển ở repo khác; cập nhật bằng `deploy/sync-to-store.sh` rồi tăng `VERSION` + tag image trong compose.
+- Không đưa vào Umbrel Backups: `data/cache`, `data/videos`, `data/splash`, `data/logs` (tải lại được).
+
 ### Bindery (`rouxs-bindery`)
 
 Đóng gói lại image chính thức [Bindery](https://github.com/vavallee/bindery) (ghim tag + digest), bản thay thế Readarr
