@@ -33,7 +33,7 @@ const trees = computed(() => {
       <div v-for="tr in trees" :key="tr.id" class="rounded-xl border border-white/[0.05] bg-ink-900/40 p-3">
         <div class="mb-3 flex items-baseline justify-between">
           <span class="eyebrow" :class="tr.role === 'primary' ? 'text-gold-300' : 'text-cyan-300'">{{ tr.name }}</span>
-          <span class="text-[10px] uppercase tracking-wider text-mist-400">{{ t(tr.role === 'primary' ? 'runePrimary' : 'runeSecondary') }}</span>
+          <span class="text-[0.625rem] uppercase tracking-wider text-mist-400">{{ t(tr.role === 'primary' ? 'runePrimary' : 'runeSecondary') }}</span>
         </div>
         <div class="space-y-2.5">
           <div v-for="(row, i) in tr.rows" :key="i" class="flex justify-around gap-1.5">

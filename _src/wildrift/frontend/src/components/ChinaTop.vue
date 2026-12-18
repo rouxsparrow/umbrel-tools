@@ -19,18 +19,18 @@ const read = computed(() => (p.group.read ? new Date(p.group.read).toLocaleStrin
         <h2 class="panel-title flex items-center gap-2"><span class="inline-block h-2 w-2 rounded-full bg-loss shadow-[0_0_10px] shadow-loss"></span>{{ t('chinaTop') }}</h2>
         <p class="mt-1 text-xs text-mist-400">{{ t('chinaTopSub') }}</p>
       </div>
-      <span class="text-[11px] text-mist-400">{{ read }}</span>
+      <span class="text-[0.6875rem] text-mist-400">{{ read }}</span>
     </div>
     <div class="space-y-2">
       <div v-for="(pl, i) in rows" :key="pl.rank + pl.name"
         class="grid grid-cols-[1.75rem_1fr] items-center gap-x-3 gap-y-2 rounded-xl border border-white/[0.05] bg-ink-800/60 p-2.5 sm:grid-cols-[2rem_minmax(8rem,1fr)_auto_auto]">
         <div class="text-center leading-none" :title="t('cnRankTip')">
           <div class="font-display text-lg font-bold" :class="i < 3 ? 'gold-text' : 'text-mist-400'">{{ i + 1 }}</div>
-          <div v-if="pl.rank" class="mt-0.5 text-[9px] text-mist-400">#{{ pl.rank }}</div>
+          <div v-if="pl.rank" class="mt-0.5 text-[0.5625rem] text-mist-400">#{{ pl.rank }}</div>
         </div>
         <div class="min-w-0">
           <div class="truncate text-sm font-semibold text-mist-100">{{ pl.name }}</div>
-          <div class="flex gap-2 text-[11px] text-mist-400">
+          <div class="flex gap-2 text-[0.6875rem] text-mist-400">
             <span :class="wrClass(pl.wr)" class="font-semibold">{{ pct(pl.wr) }}</span>
             <span v-if="pl.points">{{ pl.points.toLocaleString() }} {{ t('points').toLowerCase() }}</span>
             <span v-if="pl.games">{{ pl.games.toLocaleString() }} {{ t('games') }}</span>
@@ -49,6 +49,6 @@ const read = computed(() => (p.group.read ? new Date(p.group.read).toLocaleStrin
     <button v-if="group.players.length > 8" @click="all = !all" class="mt-3 w-full rounded-lg py-2 text-sm text-mist-400 hover:bg-white/[0.04] hover:text-mist-100">
       {{ all ? t('showLess') : `${t('showMore')} (${group.players.length - 8})` }}
     </button>
-    <p class="mt-3 text-[11px] text-mist-400">wildlegends.net · scanner China top {{ group.players.length }}</p>
+    <p class="mt-3 text-[0.6875rem] text-mist-400">wildlegends.net · scanner China top {{ group.players.length }}</p>
   </section>
 </template>

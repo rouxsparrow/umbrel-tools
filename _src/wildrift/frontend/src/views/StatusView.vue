@@ -74,7 +74,7 @@ const tone = st => ({ ok: 'bg-win/15 text-win', partial: 'bg-even/15 text-even',
         <p v-if="!s.runs.length" class="text-sm text-mist-400">{{ t('noData') }}</p>
         <div v-for="r in s.runs" :key="r.id" class="border-b border-white/[0.05] py-2.5 last:border-0">
           <div class="flex flex-wrap items-center gap-2 text-sm">
-            <span class="rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase" :class="tone(r.status)">{{ r.status }}</span>
+            <span class="rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase" :class="tone(r.status)">{{ r.status }}</span>
             <b class="text-mist-100">{{ JOB[r.job]?.[en ? 1 : 0] || r.job }}</b>
             <span class="text-xs text-mist-400">{{ fmt(r.started) }} · {{ dur(r) }} · {{ r.trigger }}</span>
             <button @click="showLog(r.id)" class="ml-auto text-xs text-mist-400 underline hover:text-mist-100">log</button>
@@ -97,7 +97,7 @@ const tone = st => ({ ok: 'bg-win/15 text-win', partial: 'bg-even/15 text-even',
       <div v-if="log" class="fixed inset-0 z-40 grid place-items-center bg-ink-950/75 p-3 backdrop-blur-sm" @mousedown.self="log = null">
         <div class="panel flex max-h-[90dvh] w-full max-w-4xl flex-col bg-ink-850 p-4">
           <div class="mb-2 flex justify-between"><h2 class="panel-title">log #{{ log.id }}</h2><button @click="log = null" class="chip">{{ t('close') }} ✕</button></div>
-          <pre class="flex-1 overflow-auto rounded-xl bg-ink-950 p-3 text-[11px] leading-relaxed text-mist-300">{{ log.text }}</pre>
+          <pre class="flex-1 overflow-auto rounded-xl bg-ink-950 p-3 text-[0.6875rem] leading-relaxed text-mist-300">{{ log.text }}</pre>
         </div>
       </div>
     </Transition>

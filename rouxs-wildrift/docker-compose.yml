@@ -10,7 +10,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   web:
-    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.2.3
+    image: ghcr.io/rouxsparrow/umbrel-wildrift:0.2.4
     restart: on-failure
     init: true
     user: "1000:1000"

@@ -100,14 +100,14 @@ onBeforeUnmount(() => { document.body.style.overflow = '' })
             <PatchBadge v-if="db.meta.latestPatch?.items[i.slug]" :type="db.meta.latestPatch.items[i.slug]" small class="self-center" />
             <span class="shrink-0 text-xs font-semibold text-gold-300">{{ i.cost }}</span>
           </div>
-          <div class="mb-1 flex flex-wrap gap-1 text-[10px]">
+          <div class="mb-1 flex flex-wrap gap-1 text-[0.625rem]">
             <span v-if="i.time" class="rounded bg-hex-400/10 px-1.5 py-0.5 text-hex-300">{{ timeName(i.time) }}</span>
             <span v-for="g in i.groups.slice(0, 3)" :key="g" class="rounded bg-white/[0.05] px-1.5 py-0.5 text-mist-400">{{ statName(g) }}</span>
           </div>
           <p class="line-clamp-2 text-xs leading-relaxed text-mist-400">{{ short(i) }}</p>
         </div>
         <button @click.prevent="toggleCmp(i.slug)" :title="t('compare')"
-          class="absolute right-2.5 top-2.5 grid h-5 w-5 place-items-center rounded border text-[11px] transition"
+          class="absolute right-2.5 top-2.5 grid h-5 w-5 place-items-center rounded border text-[0.6875rem] transition"
           :class="cmp.includes(i.slug) ? 'border-gold-400 bg-gold-500 text-ink-950' : 'border-white/15 text-transparent group-hover:text-mist-400'">✓</button>
       </RouterLink>
     </div>

@@ -14,7 +14,7 @@ const D = {
   sortAsc: ['Tăng dần', 'Ascending'],
   sortBy: ['Sắp xếp', 'Sort'], cost: ['Giá', 'Cost'], recent: ['Patch gần nhất', 'Recently changed'],
   build: ['Build', 'Build'], guideBuild: ['Build khuyên dùng', 'Recommended build'],
-  start: ['Khởi đầu', 'Starting'], core: ['Món lõi', 'Core'], boots: ['Giày', 'Boots'], final: ['Đủ đồ', 'Full build'],
+  start: ['Khởi đầu', 'Starting'], core: ['Đồ chính', 'Core'], boots: ['Giày', 'Boots'], final: ['Đủ đồ', 'Full build'],
   runes: ['Ngọc', 'Runes'], spells: ['Phép bổ trợ', 'Summoner spells'],
   runePrimary: ['Nhánh chính', 'Primary'], runeSecondary: ['Nhánh phụ', 'Secondary'],
   compare: ['So sánh', 'Comparisons'], examples: ['Tướng tiêu biểu', 'Champion examples'], metaPower: ['Thời điểm mạnh', 'Power window'],

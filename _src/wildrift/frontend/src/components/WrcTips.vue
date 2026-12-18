@@ -14,7 +14,7 @@ const KEYCLS = { Q: 'text-sky-400', W: 'text-violet-400', E: 'text-emerald-400',
   <section class="panel p-4 sm:p-5">
     <div class="mb-4 flex items-baseline justify-between gap-2">
       <h2 class="panel-title">{{ t('wrcTips') }}</h2>
-      <a :href="data.source + 'tips/'" target="_blank" rel="noopener" class="text-[11px] text-mist-400 hover:text-gold-300">wildriftcore · {{ data.updated }} ↗</a>
+      <a :href="data.source + 'tips/'" target="_blank" rel="noopener" class="text-[0.6875rem] text-mist-400 hover:text-gold-300">wildriftcore · {{ data.updated }} ↗</a>
     </div>
     <div class="space-y-5 text-sm">
       <div v-if="data.tips.combos.length">
@@ -24,15 +24,15 @@ const KEYCLS = { Q: 'text-sky-400', W: 'text-violet-400', E: 'text-emerald-400',
             <template v-if="typeof cb === 'object'">
               <div class="flex flex-wrap items-center gap-2">
                 <h3 class="font-display text-sm font-bold uppercase tracking-wide text-hex-300">{{ cb.title }}</h3>
-                <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" :class="LVL[cb.lvl]?.[1]">{{ t(LVL[cb.lvl]?.[0] || 'wrcLvl1') }}</span>
+                <span class="rounded-full border px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide" :class="LVL[cb.lvl]?.[1]">{{ t(LVL[cb.lvl]?.[0] || 'wrcLvl1') }}</span>
               </div>
               <div class="mt-3 flex flex-wrap items-start gap-1.5">
                 <template v-for="(st, j) in cb.steps" :key="j">
                   <div class="flex w-12 flex-col items-center gap-1">
-                    <span class="text-[10px] text-mist-400">{{ j + 1 }}</span>
+                    <span class="text-[0.625rem] text-mist-400">{{ j + 1 }}</span>
                     <WrIcon v-if="skillIcon[st] || cb.spellIcons?.[st]" :src="skillIcon[st]?.icon || cb.spellIcons[st]" :name="skillIcon[st]?.name || st" :size="40" :title="skillIcon[st]?.name || st" />
                     <span v-else class="grid h-10 w-10 place-items-center rounded-lg border border-white/10 bg-ink-900 text-base text-mist-300">{{ st === 'AA' ? '⚔' : st === 'Minion' ? '◆' : '•' }}</span>
-                    <span class="text-[11px] font-bold" :class="KEYCLS[st] || 'text-mist-200'">{{ st === 'Minion' ? t('wrcMinion') : st }}</span>
+                    <span class="text-[0.6875rem] font-bold" :class="KEYCLS[st] || 'text-mist-200'">{{ st === 'Minion' ? t('wrcMinion') : st }}</span>
                   </div>
                   <span v-if="j < cb.steps.length - 1" class="mt-7 text-hex-300/60">→</span>
                 </template>

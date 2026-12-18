@@ -34,7 +34,7 @@ const tabs = [
         <button @click="palette.open()" class="ml-auto flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.08] bg-ink-800/80 px-3 text-left text-sm text-mist-400 transition hover:border-white/20 sm:max-w-xs">
           <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span class="truncate">{{ t('search') }}</span>
-          <kbd class="ml-auto hidden rounded border border-white/10 px-1.5 text-[11px] text-mist-400 sm:inline">⌘K</kbd>
+          <kbd class="ml-auto hidden rounded border border-white/10 px-1.5 text-[0.6875rem] text-mist-400 sm:inline">⌘K</kbd>
         </button>
         <div class="flex rounded-lg border border-white/[0.08] p-0.5 text-xs font-semibold">
           <button v-for="l in ['vi', 'en']" :key="l" @click="lang = l" class="rounded-md px-2 py-1 uppercase transition"
@@ -56,7 +56,7 @@ const tabs = [
 
     <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-ink-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
       <div class="grid grid-cols-4">
-        <RouterLink v-for="x in tabs" :key="x.key" :to="x.to" class="flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium"
+        <RouterLink v-for="x in tabs" :key="x.key" :to="x.to" class="flex flex-col items-center gap-1 py-2.5 text-[0.6875rem] font-medium"
           :class="x.match(route.name) ? 'text-gold-300' : 'text-mist-400'">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path :d="x.icon"/></svg>
           {{ t(x.key) }}

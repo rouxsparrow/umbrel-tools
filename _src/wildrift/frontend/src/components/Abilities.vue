@@ -30,6 +30,8 @@ const maxOrder = computed(() => ['q', 'w', 'e'].filter(k => order.value[k]).sort
 
 <template>
   <section class="panel overflow-hidden">
+    <!-- video full width on top, skill picker, text and skill order underneath -->
+    <div>
     <div v-if="video" class="relative isolate aspect-video bg-black">
       <video :key="video" :ref="startVideo" :src="video" autoplay loop muted playsinline preload="auto" controls class="h-full w-full object-cover" style="transform: translateZ(0)" />
       <div class="pointer-events-none absolute left-3 top-3 z-10 rounded-lg bg-ink-950/80 px-2.5 py-1 text-xs font-semibold text-mist-100">
@@ -42,18 +44,21 @@ const maxOrder = computed(() => ['q', 'w', 'e'].filter(k => order.value[k]).sort
         <button v-for="k in keys" :key="k" @click="cur = k" class="group relative" :title="skills[k]?.name">
           <WrIcon :src="skills[k]?.icon" :name="skills[k]?.name || k" :size="48"
             :class="cur === k ? 'ring-2 ring-gold-400 glow-gold' : 'opacity-70 grayscale-[30%] group-hover:opacity-100'" class="rounded-xl" />
-          <span class="absolute -bottom-1 -right-1 rounded bg-ink-950 px-1 text-[10px] font-bold text-mist-200 ring-1 ring-white/10">{{ k === 'passive' ? 'P' : k.toUpperCase() }}</span>
+          <span class="absolute -bottom-1 -right-1 rounded bg-ink-950 px-1 text-[0.625rem] font-bold text-mist-200 ring-1 ring-white/10">{{ k === 'passive' ? 'P' : k.toUpperCase() }}</span>
         </button>
       </div>
       <div v-if="skill">
         <div class="mb-1 flex flex-wrap items-center gap-2">
           <span class="font-semibold text-mist-100">{{ skill.name }}</span>
-          <span v-for="x in tags" :key="x" class="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] uppercase tracking-wide text-mist-400">{{ x }}</span>
+          <span v-for="x in tags" :key="x" class="rounded-full bg-white/[0.06] px-2 py-0.5 text-[0.625rem] uppercase tracking-wide text-mist-400">{{ x }}</span>
         </div>
         <p class="whitespace-pre-line text-sm leading-relaxed text-mist-300">{{ desc }}</p>
       </div>
+    </div>
+    </div>
+    <div class="px-4 pb-4 sm:px-5 sm:pb-5">
 
-      <div v-if="maxOrder.length" class="mt-5">
+      <div v-if="maxOrder.length" class="mt-1">
         <div class="mb-2 flex items-center justify-between">
           <h3 class="eyebrow">{{ t('skillOrder') }}</h3>
           <span class="text-xs text-mist-300">
@@ -61,7 +66,7 @@ const maxOrder = computed(() => ['q', 'w', 'e'].filter(k => order.value[k]).sort
           </span>
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full border-separate border-spacing-[3px] text-center text-[11px]">
+          <table class="w-full border-separate border-spacing-[3px] text-center text-[0.6875rem]">
             <tr v-for="k in ['q', 'w', 'e', 'r'].filter(k => order[k])" :key="k">
               <td class="w-6 font-bold text-mist-300">{{ k.toUpperCase() }}</td>
               <td v-for="lv in 15" :key="lv" class="h-6 min-w-6 rounded"

@@ -33,6 +33,9 @@
 
 @layer base {
   html { background: var(--color-ink-900); color: var(--color-mist-200); -webkit-tap-highlight-color: transparent; }
+  /* larger type on computers: every rem-based size (text, spacing) grows with it; phones keep 16px */
+  @media (min-width: 768px) { html { font-size: 17px; } }
+  @media (min-width: 1280px) { html { font-size: 18px; } }
   body { min-height: 100dvh; font-feature-settings: "tnum" 1, "cv11" 1; }
   ::selection { background: color-mix(in oklab, var(--color-gold-500) 40%, transparent); }
   * { scrollbar-width: thin; scrollbar-color: var(--color-ink-600) transparent; }
@@ -44,12 +47,12 @@
     box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 20px 40px -24px rgba(0, 0, 0, 0.6);
   }
   .panel-title {
-    @apply font-display text-[15px] font-bold uppercase tracking-[0.14em] text-mist-100;
+    @apply font-display text-[0.9375rem] font-bold uppercase tracking-[0.14em] text-mist-100;
   }
-  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-mist-400; }
+  .eyebrow { @apply text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-mist-400; }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-ink-800 px-3 py-1.5
-      text-[13px] font-medium text-mist-300 transition hover:border-white/20 hover:text-mist-100;
+      text-[0.8125rem] font-medium text-mist-300 transition hover:border-white/20 hover:text-mist-100;
   }
   .chip-on { @apply border-gold-500/60 bg-gold-500/15 text-gold-300; }
   .icon-tile { @apply shrink-0 rounded-lg bg-ink-700 object-cover ring-1 ring-white/10; }

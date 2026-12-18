@@ -39,7 +39,7 @@ function onEnter() { if (list.value[0]) pick(list.value[0]) }
         <div class="grid grid-cols-4 gap-2 overflow-y-auto pb-2 sm:grid-cols-6">
           <button v-for="c in list" :key="c.slug" @click="pick(c)" class="group flex flex-col items-center gap-1 rounded-xl p-1.5 hover:bg-white/[0.05]">
             <WrIcon :src="c.icon" :name="c.name" :size="52" class="rounded-xl group-hover:ring-gold-400/70" :ring="pins.includes(c.slug) ? 'ring-gold-500/60' : ''" />
-            <span class="w-full truncate text-center text-[11px] text-mist-300">{{ c.name }}</span>
+            <span class="w-full truncate text-center text-[0.6875rem] text-mist-300">{{ c.name }}</span>
           </button>
         </div>
       </div>

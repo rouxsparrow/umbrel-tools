@@ -19,7 +19,7 @@ const edgeTxt = e => (e > 0 ? '+' + e : e < 0 ? '−' + -e : '±0')
       <div class="flex gap-1.5">
         <button v-for="[k, l] in [['counters', 'wrcCounters'], ['duos', 'wrcDuos']]" :key="k" @click="tab = k" class="chip" :class="tab === k && 'chip-on'">{{ t(l) }}</button>
       </div>
-      <a :href="data.source + (tab === 'duos' ? 'synergies/' : 'counters/')" target="_blank" rel="noopener" class="text-[11px] text-mist-400 hover:text-gold-300">wildriftcore · {{ data.updated }} ↗</a>
+      <a :href="data.source + (tab === 'duos' ? 'synergies/' : 'counters/')" target="_blank" rel="noopener" class="text-[0.6875rem] text-mist-400 hover:text-gold-300">wildriftcore · {{ data.updated }} ↗</a>
     </div>
     <!-- counters -->
     <div v-if="tab === 'counters'" class="space-y-4">
@@ -27,14 +27,14 @@ const edgeTxt = e => (e > 0 ? '+' + e : e < 0 ? '−' + -e : '±0')
       <div v-for="g in groups" :key="g.k">
         <div class="eyebrow mb-2" :class="g.cls">{{ t(g.l) }} · {{ g.list.length }}</div>
         <!-- compact portrait grid; tap one to open its notes under the group -->
-        <div class="grid grid-cols-[repeat(auto-fill,minmax(52px,1fr))] gap-1 sm:grid-cols-[repeat(auto-fill,58px)]">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-1.5 sm:grid-cols-[repeat(auto-fill,96px)]">
           <button v-for="x in g.list" :key="x.name" @click="toggle(x.name)" :title="x.name"
             class="group relative flex min-w-0 flex-col items-center gap-1 rounded-lg p-1 transition"
             :class="open === x.name ? 'bg-gold-500/10 ring-1 ring-gold-500/50' : 'hover:bg-white/[0.04]'">
-            <WrIcon :src="x.ref.icon" :name="x.name" :size="38" round />
-            <span class="absolute right-0.5 top-0.5 rounded px-1 font-display text-[10px] font-bold leading-4"
+            <WrIcon :src="x.ref.icon" :name="x.name" :size="60" round />
+            <span class="absolute right-0.5 top-0.5 rounded px-1 font-display text-xs font-bold leading-4"
               :class="x.edge > 0 ? 'bg-loss/20 text-loss' : x.edge < 0 ? 'bg-win/20 text-win' : 'bg-white/10 text-mist-300'">{{ edgeTxt(x.edge) }}</span>
-            <span class="w-full truncate text-center text-[10px] leading-tight text-mist-300 group-hover:text-mist-100">{{ x.name }}</span>
+            <span class="w-full truncate text-center text-sm font-medium leading-tight text-mist-200 group-hover:text-mist-100">{{ x.name }}</span>
           </button>
         </div>
         <template v-for="x in g.list" :key="'d' + x.name">
@@ -42,7 +42,7 @@ const edgeTxt = e => (e > 0 ? '+' + e : e < 0 ? '−' + -e : '±0')
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-sm font-semibold text-mist-100">{{ x.name }}</span>
               <span class="font-display font-bold" :class="x.edge > 0 ? 'text-loss' : x.edge < 0 ? 'text-win' : 'text-mist-300'">{{ edgeTxt(x.edge) }}</span>
-              <span v-for="tg in x.tags" :key="tg" class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-mist-300">{{ tg }}</span>
+              <span v-for="tg in x.tags" :key="tg" class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[0.625rem] text-mist-300">{{ tg }}</span>
               <RouterLink v-if="x.ref.slug" :to="`/matchup?me=${data.slug}&vs=${x.ref.slug}`" class="ml-auto text-gold-300 hover:underline">⚔ {{ t('matchup') }}</RouterLink>
             </div>
             <p v-if="x.key" class="text-mist-200"><b class="text-gold-300">{{ t('wrcKey') }}:</b> {{ x.key }}</p>
@@ -50,7 +50,7 @@ const edgeTxt = e => (e > 0 ? '+' + e : e < 0 ? '−' + -e : '±0')
           </div>
         </template>
       </div>
-      <p class="text-[11px] text-mist-400">{{ t('wrcEdgeNote') }}</p>
+      <p class="text-[0.6875rem] text-mist-400">{{ t('wrcEdgeNote') }}</p>
     </div>
 
     <!-- duos -->
@@ -61,12 +61,12 @@ const edgeTxt = e => (e > 0 ? '+' + e : e < 0 ? '−' + -e : '±0')
             <RouterLink :to="d.ref.slug ? `/c/${d.ref.slug}` : ''"><WrIcon :src="d.ref.icon" :name="d.name" :size="36" round /></RouterLink>
             <div class="min-w-0 flex-1">
               <div class="font-medium text-mist-100">{{ d.name }}</div>
-              <div class="text-[11px] text-mist-400">{{ d.badges.join(' · ') }}</div>
+              <div class="text-[0.6875rem] text-mist-400">{{ d.badges.join(' · ') }}</div>
             </div>
             <span class="grid h-7 w-7 place-items-center rounded-lg font-display font-bold" :class="d.tier === 'S' ? 'bg-gold-500/20 text-gold-300' : d.tier === 'A' ? 'bg-win/15 text-win' : 'bg-white/[0.06] text-mist-300'">{{ d.tier }}</span>
           </div>
           <p class="mt-2 text-xs leading-relaxed text-mist-300">{{ d.why }}</p>
-          <div v-if="d.combo.length" class="mt-2 flex flex-wrap items-center gap-1 text-[11px]">
+          <div v-if="d.combo.length" class="mt-2 flex flex-wrap items-center gap-1 text-[0.6875rem]">
             <span class="eyebrow mr-1">Combo</span>
             <template v-for="(s, i) in d.combo" :key="i"><span class="rounded bg-white/[0.06] px-1.5 py-0.5 text-mist-200">{{ s }}</span><span v-if="i < d.combo.length - 1" class="text-mist-400/50">→</span></template>
           </div>

@@ -11,5 +11,5 @@ const mark = { buff: '▲', nerf: '▼', new: '✦', change: '◆' }
 
 <template>
   <span class="inline-flex shrink-0 items-center gap-0.5 rounded font-semibold uppercase leading-none"
-    :class="[tone[k], small ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-1 text-[10px]']">{{ mark[k] }} {{ t('patch_' + k) }}</span>
+    :class="[tone[k], small ? 'px-1 py-0.5 text-[0.5625rem]' : 'px-1.5 py-1 text-[0.625rem]']">{{ mark[k] }} {{ t('patch_' + k) }}</span>
 </template>

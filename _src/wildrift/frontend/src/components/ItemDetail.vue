@@ -64,7 +64,7 @@ const related = computed(() => {
 
     <section v-if="summary.length || buy.length" class="rounded-2xl border border-gold-500/20 bg-gold-500/[0.04] p-4">
       <h3 class="panel-title mb-2 text-gold-300">{{ t('when') }}</h3>
-      <p v-for="(x, i) in summary" :key="i" class="text-[15px] leading-relaxed" :class="i ? 'mt-2 text-mist-300' : 'text-mist-100'">{{ x }}</p>
+      <p v-for="(x, i) in summary" :key="i" class="text-[0.9375rem] leading-relaxed" :class="i ? 'mt-2 text-mist-300' : 'text-mist-100'">{{ x }}</p>
       <div v-if="buy.length || avoid.length" class="mt-4 grid gap-4 sm:grid-cols-2">
         <div v-if="buy.length">
           <div class="eyebrow mb-1.5 text-win">✔ {{ t('buy') }}</div>
@@ -148,7 +148,7 @@ const related = computed(() => {
         </RouterLink>
       </div>
       <button v-if="users.length > 8" @click="showAllUsers = !showAllUsers" class="mt-2 text-sm text-mist-400 hover:text-mist-100">{{ showAllUsers ? t('showLess') : `+ ${users.length - 8}` }}</button>
-      <p class="mt-2 text-[11px] text-mist-400">{{ en ? '% of games with this item in the first 3 items (or these boots), CN Diamond+.' : '% trận có món này trong 3 món đầu (hoặc chọn giày này), Kim Cương+ server Trung Quốc.' }}</p>
+      <p class="mt-2 text-[0.6875rem] text-mist-400">{{ en ? '% of games with this item in the first 3 items (or these boots), CN Diamond+.' : '% trận có món này trong 3 món đầu (hoặc chọn giày này), Kim Cương+ server Trung Quốc.' }}</p>
     </section>
 
     <section v-if="contexts.length">
@@ -187,7 +187,7 @@ const related = computed(() => {
       <PatchHistory :entries="it.history" :show="99" class="mt-3" />
     </details>
 
-    <p class="text-[11px] leading-relaxed text-mist-400">
+    <p class="text-[0.6875rem] leading-relaxed text-mist-400">
       {{ t('sources') }}:
       <a v-if="it.rpnUrl" :href="it.rpnUrl" target="_blank" class="underline hover:text-mist-200">riftpatchnotes</a>
       <template v-if="it.wrc?.url"> · <a :href="it.wrc.url" target="_blank" class="underline hover:text-mist-200">wildriftcore</a></template>

@@ -7,7 +7,7 @@ const box = () => (p.fluid ? { width: '100%', height: 'auto', aspectRatio: '1' }
 <template>
   <img v-if="src" :src="src" :alt="name || ''" :title="name" loading="lazy" :width="size" :height="size"
        class="icon-tile" :class="[round ? 'rounded-full' : '', ring]" :style="box()" />
-  <span v-else :title="name" class="icon-tile inline-grid place-items-center text-[10px] font-semibold text-mist-400"
+  <span v-else :title="name" class="icon-tile inline-grid place-items-center text-[0.625rem] font-semibold text-mist-400"
         :class="[round ? 'rounded-full' : '', ring]" :style="box()">
     {{ (name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2) }}
   </span>

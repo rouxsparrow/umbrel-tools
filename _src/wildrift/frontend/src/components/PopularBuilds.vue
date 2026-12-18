@@ -27,7 +27,7 @@ const items = computed(() => p.data.items.filter(x => x.players >= 2 || x.slot.s
           {{ t(k === 'builds' ? 'popBuilds' : 'popItems') }}</button>
       </div>
     </div>
-    <p class="-mt-2 mb-4 text-[11px] text-mist-400">{{ note }}</p>
+    <p class="-mt-2 mb-4 text-[0.6875rem] text-mist-400">{{ note }}</p>
 
     <div v-if="tab === 'builds'" class="space-y-2">
       <div v-for="(b, i) in data.builds" :key="i" class="rounded-xl border border-white/[0.05] bg-ink-800/60 p-2.5" :class="i === 0 && 'border-gold-500/30'">
@@ -55,7 +55,7 @@ const items = computed(() => p.data.items.filter(x => x.players >= 2 || x.slot.s
 
     <div v-else class="overflow-x-auto">
       <table class="w-full min-w-[420px] text-xs">
-        <thead class="text-left text-[10px] uppercase tracking-wider text-mist-400">
+        <thead class="text-left text-[0.625rem] uppercase tracking-wider text-mist-400">
           <tr>
             <th class="pb-2 font-semibold">{{ t('popItems') }}</th>
             <th class="pb-2 font-semibold">{{ t('popUsage') }}</th>

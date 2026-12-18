@@ -5,7 +5,6 @@ import { db, getJSON, pins, togglePin, champBy, lang, bracket } from '../store'
 import { t, LANES, laneName, wrClass, pct } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
 import ItemRef from '../components/ItemRef.vue'
-import WrBar from '../components/WrBar.vue'
 import ChinaTop from '../components/ChinaTop.vue'
 import Abilities from '../components/Abilities.vue'
 import WrcBuild from '../components/WrcBuild.vue'
@@ -93,12 +92,12 @@ const srcNote = computed(() => ({
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button v-for="l in lanes" :key="l" @click="lane = l" class="chip backdrop-blur" :class="lane === l ? 'chip-on' : 'bg-ink-900/60'">
-            {{ laneName(l) }}<span v-if="l === w.role" class="text-[10px] opacity-70">· {{ t('mainLane') }}</span>
+            {{ laneName(l) }}<span v-if="l === w.role" class="text-[0.625rem] opacity-70">· {{ t('mainLane') }}</span>
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <BracketPicker />
-          <span class="text-[10px] text-mist-400">{{ t('txSrc') }} · {{ (db.meta.txDay || '').split('-').reverse().join('/') }}</span>
+          <span class="text-[0.625rem] text-mist-400">{{ t('txSrc') }} · {{ (db.meta.txDay || '').split('-').reverse().join('/') }}</span>
         </div>
         <div v-if="!rank" class="max-w-2xl rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 text-sm text-mist-400 backdrop-blur">{{ t('noLaneData') }}</div>
         <div v-else class="grid max-w-2xl grid-cols-4 gap-2">
@@ -108,10 +107,10 @@ const srcNote = computed(() => ({
               { k: 'pickrate', s: 'pickShort', v: pct(rank.pick, 2), cls: 'text-mist-100' },
               { k: 'banrate', s: 'banShort', v: pct(rank.ban, 2), cls: 'text-mist-100' }]" :key="tile.k"
             class="rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 backdrop-blur">
-            <div class="eyebrow truncate text-[10px]"><span class="sm:hidden">{{ t(tile.s || tile.k) }}</span><span class="hidden sm:inline">{{ t(tile.k) }}</span></div>
+            <div class="eyebrow truncate text-[0.625rem]"><span class="sm:hidden">{{ t(tile.s || tile.k) }}</span><span class="hidden sm:inline">{{ t(tile.k) }}</span></div>
             <div class="font-display text-lg font-bold sm:text-2xl" :class="tile.cls">{{ tile.v }}</div>
-            <div v-if="tile.sub" class="truncate text-[10px] text-mist-400">{{ tile.sub }}</div>
-            <div v-else-if="tile.d" class="text-[10px]" :class="tile.d > 0 ? 'text-win' : 'text-loss'">{{ tile.d > 0 ? '▲' : '▼' }} {{ Math.abs(tile.d).toFixed(2) }}</div>
+            <div v-if="tile.sub" class="truncate text-[0.625rem] text-mist-400">{{ tile.sub }}</div>
+            <div v-else-if="tile.d" class="text-[0.625rem]" :class="tile.d > 0 ? 'text-win' : 'text-loss'">{{ tile.d > 0 ? '▲' : '▼' }} {{ Math.abs(tile.d).toFixed(2) }}</div>
           </div>
         </div>
       </div>
@@ -128,7 +127,7 @@ const srcNote = computed(() => ({
                 class="rounded-lg px-3 py-1 text-xs font-semibold transition" :class="src === k ? 'bg-gold-500/15 text-gold-300' : 'text-mist-400 hover:text-mist-100'">{{ name }}</button>
             </div>
           </div>
-          <p class="-mt-2 mb-4 text-[11px] text-mist-400">{{ srcNote }}</p>
+          <p class="-mt-2 mb-4 text-[0.6875rem] text-mist-400">{{ srcNote }}</p>
 
           <div v-if="src === 'wl'" class="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
@@ -164,6 +163,8 @@ const srcNote = computed(() => ({
 
         <PopularBuilds v-if="popular" :key="c.slug + popular.players" :data="popular" />
 
+        <Abilities :champ="c" />
+
         <WrcMatchups v-if="wrc" :key="c.slug" :data="wrc" />
 
         <ChinaTop v-if="china" :group="china" />
@@ -177,7 +178,6 @@ const srcNote = computed(() => ({
       </div>
 
       <aside class="min-w-0 space-y-5">
-        <Abilities :champ="c" />
 
         <section v-if="m || counters['Strong Against'] || counters['Weak Against']" class="panel p-4 sm:p-5">
           <h2 class="panel-title mb-4">{{ t('matchups') }}</h2>
@@ -185,16 +185,13 @@ const srcNote = computed(() => ({
             <div v-for="grp in [{ k: 'easy', list: m.good, tone: 'text-win' }, { k: 'hard', list: m.hard, tone: 'text-loss' }]" :key="grp.k">
               <div class="eyebrow mb-2" :class="grp.tone">{{ t(grp.k) }}</div>
               <div class="space-y-2">
-                <RouterLink v-for="x in grp.list" :key="x.name" :to="x.slug ? `/c/${x.slug}` : ''" class="flex items-center gap-3 rounded-lg px-1 py-0.5 hover:bg-white/[0.03]">
-                  <WrIcon :src="champIcon(x)" :name="x.name" :size="32" round />
+                <RouterLink v-for="x in grp.list" :key="x.name" :to="x.slug ? `/c/${x.slug}` : ''" class="flex items-center gap-3 rounded-xl px-1.5 py-1 hover:bg-white/[0.03]">
+                  <WrIcon :src="champIcon(x)" :name="x.name" :size="48" round />
                   <div class="min-w-0 flex-1">
-                    <div class="flex items-baseline justify-between text-sm">
-                      <span class="truncate font-medium text-mist-100">{{ x.name }}</span>
-                      <span :class="wrClass(x.wr)" class="font-semibold">{{ x.wr }}%</span>
-                    </div>
-                    <WrBar :value="x.wr" :wr="x.wr" />
-                    <div class="text-[10px] text-mist-400">{{ x.games }} {{ t('games') }}</div>
+                    <div class="truncate text-base font-semibold text-mist-100">{{ x.name }}</div>
+                    <div class="text-xs text-mist-400">{{ x.games }} {{ t('games') }}</div>
                   </div>
+                  <span :class="wrClass(x.wr)" class="font-display text-2xl font-bold">{{ x.wr }}%</span>
                 </RouterLink>
               </div>
             </div>
@@ -204,14 +201,14 @@ const srcNote = computed(() => ({
               <template v-if="(grp.list || []).length">
                 <div class="eyebrow mb-2">{{ t(grp.k) }}</div>
                 <div class="flex flex-wrap gap-2">
-                  <RouterLink v-for="x in grp.list" :key="x.name" :to="x.slug ? `/c/${x.slug}` : ''" class="chip !py-1 !pl-1">
-                    <WrIcon :src="champIcon(x)" :name="x.name" :size="22" round />{{ x.name }}
+                  <RouterLink v-for="x in grp.list" :key="x.name" :to="x.slug ? `/c/${x.slug}` : ''" class="chip !py-1 !pl-1 text-sm">
+                    <WrIcon :src="champIcon(x)" :name="x.name" :size="34" round />{{ x.name }}
                   </RouterLink>
                 </div>
               </template>
             </div>
           </div>
-          <p v-if="m" class="mt-3 text-[11px] leading-relaxed text-mist-400">wildlegends · {{ m.games }} {{ t('games') }} {{ String(m.role || '').toUpperCase() }}</p>
+          <p v-if="m" class="mt-3 text-[0.6875rem] leading-relaxed text-mist-400">wildlegends · {{ m.games }} {{ t('games') }} {{ String(m.role || '').toUpperCase() }}</p>
         </section>
 
       </aside>

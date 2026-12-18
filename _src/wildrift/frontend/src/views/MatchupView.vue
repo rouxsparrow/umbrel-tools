@@ -100,7 +100,7 @@ const profile = computed(() => [
             <div class="mt-1 flex flex-wrap gap-1">
               <button v-for="l in myLanes" :key="l" class="chip !px-2 !py-0.5 !text-xs" :class="lane === l && 'chip-on'" @click="setQ({ lane: l })">{{ laneName(l) }}</button>
             </div>
-            <div class="mt-1 text-[11px] text-mist-400">{{ t('buildClass') }}: {{ BCLASS[bclass]?.[lang === 'en' ? 1 : 0] }}</div>
+            <div class="mt-1 text-[0.6875rem] text-mist-400">{{ t('buildClass') }}: {{ BCLASS[bclass]?.[lang === 'en' ? 1 : 0] }}</div>
           </div>
           <div v-else class="text-sm text-mist-400">{{ t('pickYours') }}</div>
         </div>
@@ -111,7 +111,7 @@ const profile = computed(() => [
         <div class="flex flex-wrap items-center gap-2">
           <div v-for="e in enemies" :key="e.slug" class="group relative">
             <RouterLink :to="`/c/${e.slug}`"><WrIcon :src="e.icon" :name="e.name" :size="52" class="rounded-xl ring-2 ring-loss/40" /></RouterLink>
-            <button @click="removeEnemy(e.slug)" class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink-950 text-[11px] text-mist-300 ring-1 ring-white/20 hover:text-loss">✕</button>
+            <button @click="removeEnemy(e.slug)" class="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink-950 text-[0.6875rem] text-mist-300 ring-1 ring-white/20 hover:text-loss">✕</button>
           </div>
           <button v-if="vs.length < 5" @click="pickEnemy.open()" class="grid h-[52px] w-[52px] place-items-center rounded-xl border-2 border-dashed border-white/15 text-xl text-mist-400 hover:border-loss/60 hover:text-mist-100" :title="t('pickEnemy')">+</button>
         </div>
@@ -143,8 +143,8 @@ const profile = computed(() => [
               </div>
             </div>
           </div>
-          <p class="mt-3 flex items-center gap-2 text-[11px] text-mist-400"><span class="inline-block h-3 w-3 rounded ring-1 ring-gold-500/60"></span>{{ t('youUse') }}</p>
-          <p class="mt-1 text-[11px] leading-relaxed text-mist-400">{{ t('heuristic') }}</p>
+          <p class="mt-3 flex items-center gap-2 text-[0.6875rem] text-mist-400"><span class="inline-block h-3 w-3 rounded ring-1 ring-gold-500/60"></span>{{ t('youUse') }}</p>
+          <p class="mt-1 text-[0.6875rem] leading-relaxed text-mist-400">{{ t('heuristic') }}</p>
         </section>
 
         <!-- head to head -->
@@ -156,12 +156,12 @@ const profile = computed(() => [
                 <WrIcon :src="c.icon" :name="c.name" :size="40" round />
                 <div class="min-w-0">
                   <div class="truncate font-semibold text-mist-100">{{ c.name }}</div>
-                  <div class="truncate text-[11px] text-mist-400">{{ [c.traits?.cls, c.traits?.alt].filter(Boolean).join(' / ') }} · {{ c.traits?.range }}</div>
+                  <div class="truncate text-[0.6875rem] text-mist-400">{{ [c.traits?.cls, c.traits?.alt].filter(Boolean).join(' / ') }} · {{ c.traits?.range }}</div>
                 </div>
-                <span class="ml-auto rounded px-1.5 py-0.5 text-[10px] font-bold" :class="c.traits?.dmg === 'ap' ? 'bg-hex-400/15 text-hex-300' : 'bg-loss/15 text-loss'">{{ c.traits?.dmg === 'ap' ? 'AP' : 'AD' }}</span>
+                <span class="ml-auto rounded px-1.5 py-0.5 text-[0.625rem] font-bold" :class="c.traits?.dmg === 'ap' ? 'bg-hex-400/15 text-hex-300' : 'bg-loss/15 text-loss'">{{ c.traits?.dmg === 'ap' ? 'AP' : 'AD' }}</span>
               </div>
               <div class="space-y-1.5">
-                <div v-for="[k, l] in RATINGS" :key="k" class="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[11px] text-mist-400">
+                <div v-for="[k, l] in RATINGS" :key="k" class="grid grid-cols-[5.5rem_1fr] items-center gap-2 text-[0.6875rem] text-mist-400">
                   {{ t(l) }}
                   <div class="flex gap-0.5"><span v-for="n in 3" :key="n" class="h-1.5 flex-1 rounded-full" :class="n <= (c.traits?.r?.[k] || 0) ? (i ? 'bg-loss/80' : 'bg-gold-400') : 'bg-white/[0.07]'"></span></div>
                 </div>
@@ -172,7 +172,7 @@ const profile = computed(() => [
           <div class="mt-4">
             <p v-if="myDoc && foeDoc && !direct.length" class="text-sm text-mist-400">{{ t('noDirect') }}</p>
             <div v-for="(d, i) in direct" :key="i" class="flex items-center gap-2 border-b border-white/[0.05] py-2 text-sm last:border-0">
-              <span class="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase" :class="['easy', 'strong'].includes(d.kind) ? 'bg-win/15 text-win' : 'bg-loss/15 text-loss'">{{ t({ easy: 'easy', hard: 'hard', strong: 'strongVs', weak: 'weakVs' }[d.kind]) }}</span>
+              <span class="rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase" :class="['easy', 'strong'].includes(d.kind) ? 'bg-win/15 text-win' : 'bg-loss/15 text-loss'">{{ t({ easy: 'easy', hard: 'hard', strong: 'strongVs', weak: 'weakVs' }[d.kind]) }}</span>
               <span v-if="!d.guide" class="text-mist-300">{{ t('meVsThem') }} {{ champBy[d.who]?.name }} {{ t('vs') }} {{ champBy[d.who === me.slug ? foeSlug : me.slug]?.name }}: <b :class="wrClass(d.wr)">{{ d.wr }}%</b> <span class="text-mist-400">({{ d.games }} {{ t('games') }})</span></span>
               <span v-else class="text-mist-300">wildlegends guide · {{ champBy[d.who]?.name }}</span>
             </div>
@@ -187,7 +187,7 @@ const profile = computed(() => [
                   <div class="min-w-0 flex-1">
                     <div class="text-sm"><b class="text-gold-300">{{ skillName(s.key) }}</b> <span class="font-medium text-mist-100">{{ s.name }}</span></div>
                     <div class="flex flex-wrap gap-1">
-                      <span v-for="f in s.flags" :key="f" class="rounded-full px-1.5 py-0.5 text-[10px]" :class="f === 'hardCc' ? 'bg-loss/15 text-loss' : 'bg-white/[0.06] text-mist-300'">{{ t(f) }}</span>
+                      <span v-for="f in s.flags" :key="f" class="rounded-full px-1.5 py-0.5 text-[0.625rem]" :class="f === 'hardCc' ? 'bg-loss/15 text-loss' : 'bg-white/[0.06] text-mist-300'">{{ t(f) }}</span>
                     </div>
                   </div>
                 </div>

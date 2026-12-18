@@ -57,7 +57,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         <div class="flex items-center gap-3 border-b border-white/[0.06] px-4">
           <svg class="h-5 w-5 text-mist-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input ref="input" v-model="q" :placeholder="t('search')" class="h-14 flex-1 bg-transparent text-base text-mist-100 outline-none placeholder:text-mist-400" />
-          <kbd class="rounded border border-white/10 px-1.5 text-[11px] text-mist-400">Esc</kbd>
+          <kbd class="rounded border border-white/10 px-1.5 text-[0.6875rem] text-mist-400">Esc</kbd>
         </div>
         <ul class="max-h-[60vh] overflow-y-auto p-2">
           <li v-for="(r, i) in results" :key="r.kind + r.x.slug">
