@@ -14,6 +14,8 @@ import WrcTips from '../components/WrcTips.vue'
 import RuneBoard from '../components/RuneBoard.vue'
 import BracketPicker from '../components/BracketPicker.vue'
 import PopularBuilds from '../components/PopularBuilds.vue'
+import PatchBadge from '../components/PatchBadge.vue'
+import PatchHistory from '../components/PatchHistory.vue'
 import { runeTip, vTip } from '../tip'
 
 const route = useRoute(), router = useRouter()
@@ -86,6 +88,7 @@ const srcNote = computed(() => ({
             <div class="mt-2 text-xs text-mist-400">Patch {{ w.patch || db.meta.patch }}<span v-if="w.updated"> · {{ t('updated') }} {{ w.updated }}</span></div>
           </div>
           <RouterLink :to="{ path: '/matchup', query: { me: c.slug, lane } }" class="chip shrink-0 bg-ink-900/60 backdrop-blur">⚔ <span class="hidden sm:inline">{{ t('matchup') }}</span></RouterLink>
+          <PatchBadge v-if="db.meta.latestPatch?.champions[c.slug]" :type="db.meta.latestPatch.champions[c.slug]" class="self-center" />
           <button @click="togglePin(c.slug)" class="chip shrink-0" :class="pins.includes(c.slug) && 'chip-on'">★ <span class="hidden sm:inline">{{ pins.includes(c.slug) ? t('unpin') : t('pin') }}</span></button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -166,6 +169,11 @@ const srcNote = computed(() => ({
         <ChinaTop v-if="china" :group="china" />
 
         <WrcTips v-if="wrc" :data="wrc" :champ="c" />
+
+        <section v-if="(c.patches || []).length" class="panel p-4 sm:p-5">
+          <h2 class="panel-title mb-3">{{ t('champHistory') }}</h2>
+          <PatchHistory :entries="c.patches" :show="3" />
+        </section>
       </div>
 
       <aside class="min-w-0 space-y-5">

@@ -1,7 +1,9 @@
 <script setup>
 // Everything about one item: when to buy, strategy, stats, passives, recipe, who builds it, FAQ, patch history.
 import { computed, ref } from 'vue'
-import { lang, itemBy, champBy, itemName } from '../store'
+import { db, lang, itemBy, champBy, itemName, itemPins, toggleItemPin } from '../store'
+import PatchBadge from './PatchBadge.vue'
+import PatchHistory from './PatchHistory.vue'
 import { t, L, laneName, timeName, wrClass, pct, statName } from '../i18n'
 import WrIcon from './WrIcon.vue'
 import ItemRef from './ItemRef.vue'
@@ -35,7 +37,6 @@ const related = computed(() => {
   const own = (it.value.related || []).filter(r => r.relation !== 'Builds from').map(r => r.slug)
   return [...new Set([...own, ...(wf.value?.relItems || [])])].filter(s => s !== it.value.slug).map(s => ({ slug: s }))
 })
-const typeTone = ty => (/buff/i.test(ty) ? 'bg-win/15 text-win' : /nerf/i.test(ty) ? 'bg-loss/15 text-loss' : 'bg-hex-400/15 text-hex-300')
 </script>
 
 <template>
@@ -43,10 +44,14 @@ const typeTone = ty => (/buff/i.test(ty) ? 'bg-win/15 text-win' : /nerf/i.test(t
     <header class="flex items-start gap-4">
       <WrIcon :src="it.icon" :name="it.name" :size="72" class="rounded-2xl ring-2 ring-gold-500/50" />
       <div class="min-w-0 flex-1">
-        <h2 class="font-display text-3xl font-bold uppercase leading-tight tracking-wide text-white">{{ itemName(it) }}</h2>
+        <div class="flex items-start gap-2">
+          <h2 class="min-w-0 flex-1 font-display text-3xl font-bold uppercase leading-tight tracking-wide text-white">{{ itemName(it) }}</h2>
+          <button @click="toggleItemPin(it.slug)" class="chip shrink-0" :class="itemPins.includes(it.slug) && 'chip-on'">★ <span class="hidden sm:inline">{{ itemPins.includes(it.slug) ? t('unpin') : t('pin') }}</span></button>
+        </div>
         <div v-if="itemName(it) !== it.name" class="text-sm text-mist-300">{{ it.name }}</div>
         <div class="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <span v-if="it.cost" class="font-semibold text-gold-300">{{ it.cost }} {{ t('gold') }}</span>
+          <PatchBadge v-if="db.meta.latestPatch?.items[it.slug]" :type="db.meta.latestPatch.items[it.slug]" />
           <span v-if="it.time" class="rounded-full bg-hex-400/15 px-2 py-0.5 text-xs text-hex-300">{{ timeName(it.time) }}</span>
           <span v-if="it.role" class="rounded-full bg-white/[0.06] px-2 py-0.5 text-xs text-mist-300">{{ it.role.toLowerCase() }}</span>
           <span v-for="tg in it.tags" :key="tg" class="rounded-full bg-white/[0.04] px-2 py-0.5 text-xs text-mist-400">{{ tg }}</span>
@@ -179,14 +184,7 @@ const typeTone = ty => (/buff/i.test(ty) ? 'bg-win/15 text-win' : /nerf/i.test(t
         <span class="mr-1 inline-block transition group-open:rotate-90">›</span> {{ t('history') }} ({{ it.history.length }})
       </summary>
       <p v-if="it.status" class="mt-2 text-xs text-mist-400">{{ it.status }}</p>
-      <div v-for="h in it.history" :key="h.version + h.date" class="mt-3 border-l-2 border-white/10 pl-3">
-        <div class="flex items-center gap-2 text-sm"><b class="text-mist-100">{{ h.version }}</b><span class="text-xs text-mist-400">{{ h.date }}</span>
-          <span class="rounded px-1.5 text-[10px] font-semibold uppercase" :class="typeTone(h.type)">{{ h.type }}</span></div>
-        <div v-for="s in h.sections" :key="s.title" class="mt-1 text-xs text-mist-300">
-          <span class="text-mist-400">{{ s.title }}:</span>
-          <ul class="ml-3 list-disc"><li v-for="l in s.lines" :key="l">{{ l }}</li></ul>
-        </div>
-      </div>
+      <PatchHistory :entries="it.history" :show="99" class="mt-3" />
     </details>
 
     <p class="text-[11px] leading-relaxed text-mist-400">

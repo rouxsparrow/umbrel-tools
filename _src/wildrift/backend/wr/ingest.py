@@ -9,6 +9,7 @@ Also records tonight's win/pick/ban rates in champ_stats, for trends.
 import json
 import re
 import unicodedata
+import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -575,13 +576,59 @@ def compact_item(it, champs):
             "hasGuide": bool(it.get("guide") or it.get("content")), "kw": kw}
 
 
+def apply_seed_inbox():
+    """Files sent by deploy/upload-seed.py --changed land in <data>/seed-inbox/<stamp>/{seed,icons}/..., because Umbrel's
+    file upload never replaces a file. Move them over the old ones (oldest stamp first), then drop the inbox."""
+    inbox = ROOT / "seed-inbox"
+    if not inbox.is_dir():
+        return 0
+    n = 0
+    for stamp in sorted(x for x in inbox.iterdir() if x.is_dir()):
+        for f in sorted(stamp.rglob("*")):
+            if not f.is_file() or f.name == ".DS_Store":
+                continue
+            rel = f.relative_to(stamp)
+            if rel.parts[0] == "seed":
+                dest = SEED.joinpath(*rel.parts[1:])
+            elif rel.parts[0] == "icons":
+                dest = ROOT / rel
+            else:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, dest)
+            n += 1
+        shutil.rmtree(stamp, ignore_errors=True)
+    if n:
+        print(f"Seed inbox: {n} files updated")
+    return n
+
+
+def attach_patches(champions, items):
+    """Patch notes (crawlers/patches.py): each champion's changes, newest first, and the newest patch's change list
+    (champion/item slug -> Buff/Nerf/Change/New) for the "changed this patch" badges and the pinned-changes notice."""
+    pdata = load("patches.json", {}).get("patches") or []
+    for p in pdata:
+        for e in p["champions"]:
+            if e["slug"] in champions:
+                champions[e["slug"]].setdefault("patches", []).append(
+                    {"version": p["version"], "date": p["date"], **{k: e[k] for k in ("type", "note", "sections")}})
+    p = next((p for p in pdata if p["champions"] or p["items"]), None)
+    if not p:
+        return None
+    return {"version": p["version"], "date": p["date"], "url": p["url"],
+            "champions": {e["slug"]: e["type"] for e in p["champions"] if e["slug"] in champions},
+            "items": {e["slug"]: e["type"] for e in p["items"] if e["slug"] in items}}
+
+
 def main():
+    apply_seed_inbox()
     champs = load("rpn_champions.json", [])
     if not champs:
         sys.exit("no champion data: run the crawlers first")
     items, match_item = build_items(champs)
     champions, runes, spells, rune_layout = build_champions(champs, items, match_item)
     now = datetime.now(timezone.utc).astimezone()
+    latest = attach_patches(champions, items)
     patch = None
     for c in champions.values():
         patch = patch or (c.get("wl") or {}).get("patch")
@@ -595,7 +642,8 @@ def main():
                  "withGuide": sum(1 for c in champions.values() if c.get("wl")),
                  "withChina": sum(1 for c in champions.values() if c.get("china")),
                  "withVideo": sum(1 for c in champions.values() if c.get("videos")),
-                 "cnUpdated": max((c.get("updated") or "" for c in champions.values()), default="")},
+                 "cnUpdated": max((c.get("updated") or "" for c in champions.values()), default=""),
+                 "latestPatch": latest},
     }
     day = now.date().isoformat()
     with connect() as con:

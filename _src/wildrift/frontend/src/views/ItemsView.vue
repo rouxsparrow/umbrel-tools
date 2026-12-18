@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { db, getJSON, norm, lang, itemBy, itemName } from '../store'
 import { t, L, LANES, laneName, statName, timeName, TIMES } from '../i18n'
+import PatchBadge from '../components/PatchBadge.vue'
 import WrIcon from '../components/WrIcon.vue'
 import ItemDetail from '../components/ItemDetail.vue'
 
@@ -96,6 +97,7 @@ onBeforeUnmount(() => { document.body.style.overflow = '' })
         <div class="min-w-0 flex-1">
           <div class="flex items-baseline gap-2 pr-6">
             <span class="truncate font-semibold text-mist-100">{{ itemName(i) }}</span>
+            <PatchBadge v-if="db.meta.latestPatch?.items[i.slug]" :type="db.meta.latestPatch.items[i.slug]" small class="self-center" />
             <span class="shrink-0 text-xs font-semibold text-gold-300">{{ i.cost }}</span>
           </div>
           <div class="mb-1 flex flex-wrap gap-1 text-[10px]">

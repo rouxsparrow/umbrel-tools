@@ -9,9 +9,19 @@ export const togglePin = slug => {
   const i = pins.value.indexOf(slug)
   i >= 0 ? pins.value.splice(i, 1) : pins.value.unshift(slug)
 }
+// pinned items, and the newest patch whose changes to pinned things were marked seen (both per device)
+export const itemPins = ref(JSON.parse(localStorage.getItem('wr-pin-items') || '[]'))
+watch(itemPins, v => localStorage.setItem('wr-pin-items', JSON.stringify(v)), { deep: true })
+export const toggleItemPin = slug => {
+  const i = itemPins.value.indexOf(slug)
+  i >= 0 ? itemPins.value.splice(i, 1) : itemPins.value.unshift(slug)
+}
+export const seenPatch = ref(localStorage.getItem('wr-seen-patch') || '')
+watch(seenPatch, v => localStorage.setItem('wr-seen-patch', v))
 
-// rank bracket of the official Tencent stats: 1 Diamond+, 2 Master+, 3 Challenger, 4 Legendary
-export const bracket = ref(localStorage.getItem('wr-bracket') || '1')
+// rank bracket of the official Tencent stats: 2 Master+, 3 Challenger, 4 Legendary (1 Diamond+ is crawled but not offered)
+const savedBracket = localStorage.getItem('wr-bracket')
+export const bracket = ref(['2', '3', '4'].includes(savedBracket) ? savedBracket : '2')
 watch(bracket, v => localStorage.setItem('wr-bracket', v))
 
 // a champion's Tencent stats in the chosen bracket: for `lane`, else its main lane, else its most played lane there

@@ -5,6 +5,7 @@ import { db, lang, loadBootstrap } from './store'
 import { t } from './i18n'
 import CommandPalette from './components/CommandPalette.vue'
 import TipLayer from './components/TipLayer.vue'
+import PatchNotice from './components/PatchNotice.vue'
 
 const route = useRoute()
 const palette = ref(null)
@@ -50,7 +51,7 @@ const tabs = [
         <RouterLink to="/status" class="chip mt-4">{{ t('firstCrawlLink') }}</RouterLink>
       </div>
       <div v-else-if="!db.ready" class="mt-24 text-center text-mist-400">{{ t('loading') }}</div>
-      <RouterView v-else />
+      <template v-else><PatchNotice /><RouterView /></template>
     </main>
 
     <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-ink-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">

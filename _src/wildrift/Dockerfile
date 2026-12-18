@@ -15,6 +15,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./backend/
+COPY VERSION ./VERSION
 COPY --from=web /web/dist ./frontend/dist
 
 ENV PYTHONUNBUFFERED=1 WR_DATA_DIR=/data WR_SEED_DIR=/data/seed WR_TZ=Asia/Singapore

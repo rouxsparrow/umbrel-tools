@@ -4,28 +4,35 @@ import { db, norm, pins, togglePin, txOf } from '../store'
 import { t, LANES, laneName, wrClass, pct } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
 import BracketPicker from '../components/BracketPicker.vue'
+import PatchBadge from '../components/PatchBadge.vue'
 
 const lane = ref(sessionStorage.getItem('wr-lane') || '')
-const sort = ref(sessionStorage.getItem('wr-csort') || 'rank')
+const SORTS = ['wr', 'pick', 'ban', 'name']
+const sort = ref(SORTS.includes(sessionStorage.getItem('wr-csort')) ? sessionStorage.getItem('wr-csort') : 'wr')
+// descending: highest first for numbers, Z→A for names
+const desc = ref(sessionStorage.getItem('wr-cdesc') ? sessionStorage.getItem('wr-cdesc') === '1' : true)
 const q = ref('')
-watch([lane, sort], () => { sessionStorage.setItem('wr-lane', lane.value); sessionStorage.setItem('wr-csort', sort.value) })
+watch(sort, s => { desc.value = s !== 'name' })
+watch([lane, sort, desc], () => { sessionStorage.setItem('wr-lane', lane.value); sessionStorage.setItem('wr-csort', sort.value); sessionStorage.setItem('wr-cdesc', desc.value ? '1' : '0') })
 
 // Official Tencent stats in the chosen rank bracket. With a lane picked, that lane's; otherwise the champion's main lane.
 const rk = c => txOf(c, lane.value) || {}
-const sorters = {
-  name: (a, b) => a.name.localeCompare(b.name),
-  // tier first (T0 best), then the place in the lane relative to the lane's size
-  rank: (a, b) => (rk(a).tier ?? 9) - (rk(b).tier ?? 9) || (rk(a).rank ?? 999) / (rk(a).of || 1) - (rk(b).rank ?? 999) / (rk(b).of || 1),
-  wr: (a, b) => (rk(b).wr ?? 0) - (rk(a).wr ?? 0),
-  pick: (a, b) => (rk(b).pick ?? 0) - (rk(a).pick ?? 0),
-  ban: (a, b) => (rk(b).ban ?? 0) - (rk(a).ban ?? 0),
+// ascending comparers; champions without numbers stay at the bottom whichever the direction
+const num = k => (a, b) => (rk(a)[k] ?? -1) - (rk(b)[k] ?? -1)
+const sorters = { name: (a, b) => a.name.localeCompare(b.name), wr: num('wr'), pick: num('pick'), ban: num('ban') }
+const ordered = (a, b) => {
+  if (sort.value !== 'name') {
+    const ma = rk(a)[sort.value] == null, mb = rk(b)[sort.value] == null
+    if (ma !== mb) return ma ? 1 : -1
+  }
+  return (desc.value ? -1 : 1) * sorters[sort.value](a, b)
 }
 const list = computed(() => {
   const nq = norm(q.value)
   return db.champions
     .filter(c => !lane.value || rk(c).lane)
     .filter(c => !nq || norm(c.name).includes(nq) || norm(c.title).includes(nq))
-    .slice().sort(sorters[sort.value])
+    .slice().sort(ordered)
 })
 const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug === s)).filter(Boolean))
 </script>
@@ -42,12 +49,15 @@ const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug 
       <label class="flex items-center gap-2 text-sm text-mist-400">
         {{ t('sortBy') }}
         <select v-model="sort" class="rounded-lg border border-white/10 bg-ink-800 px-2.5 py-1.5 text-mist-100 outline-none">
-          <option value="rank">{{ t('rank') }}</option>
           <option value="wr">{{ t('winrate') }}</option>
           <option value="pick">{{ t('pickrate') }}</option>
           <option value="ban">{{ t('banrate') }}</option>
           <option value="name">{{ t('name') }}</option>
         </select>
+        <button type="button" @click="desc = !desc" :title="desc ? t('sortDesc') : t('sortAsc')" :aria-label="desc ? t('sortDesc') : t('sortAsc')"
+          class="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-ink-800 text-mist-100 transition hover:border-gold-400/50 hover:text-gold-300">
+          <svg viewBox="0 0 20 20" class="h-4 w-4 transition-transform" :class="desc ? '' : 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M5 11l5 5 5-5"/></svg>
+        </button>
       </label>
       </div>
     </div>
@@ -76,6 +86,7 @@ const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug 
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-1">
             <span class="truncate font-semibold text-mist-100">{{ c.name }}</span>
+            <PatchBadge v-if="db.meta.latestPatch?.champions[c.slug]" :type="db.meta.latestPatch.champions[c.slug]" small />
           </div>
           <div class="truncate text-xs text-mist-400">{{ laneName(rk(c).lane || c.main || c.lanes[0]) }}</div>
           <div v-if="rk(c).rank" class="mt-1 flex items-baseline gap-2 text-xs">

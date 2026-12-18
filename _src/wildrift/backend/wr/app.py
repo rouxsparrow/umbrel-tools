@@ -19,6 +19,8 @@ from wr.db import connect, get_doc, get_kv
 from wr.paths import ROOT
 
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_V = Path(__file__).resolve().parents[2] / "VERSION"
+VERSION = _V.read_text().strip() if _V.exists() else "dev"
 
 
 @asynccontextmanager
@@ -32,6 +34,11 @@ async def lifespan(app):
 
 app = FastAPI(title="Wild Rift companion", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.get("/api/version")
+def version():
+    return {"version": VERSION}
 
 
 @app.get("/api/bootstrap")
