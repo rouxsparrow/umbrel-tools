@@ -163,11 +163,11 @@ const srcNote = computed(() => ({
 
         <PopularBuilds v-if="popular" :key="c.slug + popular.players" :data="popular" />
 
-        <Abilities :champ="c" />
-
         <WrcMatchups v-if="wrc" :key="c.slug" :data="wrc" />
 
         <ChinaTop v-if="china" :group="china" />
+
+        <Abilities :champ="c" />
 
         <WrcTips v-if="wrc" :data="wrc" :champ="c" />
 
