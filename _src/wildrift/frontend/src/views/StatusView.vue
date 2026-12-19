@@ -3,11 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { db, lang, loadBootstrap } from '../store'
 import { t } from '../i18n'
 
-const s = ref(null), msg = ref(''), log = ref(null)
+const s = ref(null), msg = ref(''), log = ref(null), arc = ref(null)
 const en = computed(() => lang.value === 'en')
 async function load() {
   const prevRunning = s.value?.running?.job
   s.value = await (await fetch('/api/status')).json()
+  arc.value = await (await fetch('/api/archive')).json()
   if (prevRunning && !s.value.running.job) loadBootstrap()
 }
 let timer
@@ -19,6 +20,18 @@ async function run(job) {
   msg.value = (await r.json()).message
   load()
 }
+// put back the data as it was before an earlier crawl, then re-ingest
+async function restore(a) {
+  const when = fmt(a.at)
+  if (!confirm(en.value ? `Restore the data saved ${when}? Current data is saved first, so this can be undone.`
+    : `Khôi phục dữ liệu lưu lúc ${when}? Dữ liệu hiện tại sẽ được lưu lại trước, nên có thể hoàn tác.`)) return
+  const r = await fetch(`/api/archive/${a.name}/restore`, { method: 'POST' })
+  const j = await r.json()
+  msg.value = j.message || j.detail
+  load()
+}
+const JOB_NAME = { restore: ['Trước khi khôi phục', 'Before a restore'], test: ['Thử', 'Test'], manual: ['Lưu tay', 'Manual'] }
+const arcJob = j => (JOB[j] ? JOB[j][en.value ? 1 : 0] : JOB_NAME[j]?.[en.value ? 1 : 0] || j)
 async function showLog(id) { log.value = { id, text: await (await fetch(`/api/runs/${id}/log`)).text() } }
 const fmt = v => (v ? new Date(typeof v === 'number' ? v * 1000 : v).toLocaleString() : '–')
 const dur = r => (r.finished ? Math.round((new Date(r.finished) - new Date(r.started)) / 60000) + ' min' : '…')
@@ -27,6 +40,7 @@ const JOB = {
   items: ['Chỉ số trang bị', 'Item stats', 'Chạy tự động khi có patch mới', 'Runs by itself on a new patch'],
   china: ['Chỉ China top', 'China top only', 'Top người chơi Trung Quốc', 'Best players in China'],
   wrmeta: ['Hướng dẫn wr-meta', 'wr-meta guides', 'Tự chạy Chủ nhật 04:00 và khi có patch mới', 'Sundays 04:00 and on a new patch'],
+  restore: ['Khôi phục dữ liệu', 'Restore data', 'Trả lại bản lưu rồi gộp lại', 'Saved copy put back, then merged'],
   ingest: ['Gộp lại dữ liệu', 'Re-ingest', 'Không tải gì, chỉ gộp lại', 'No downloads, merge only'],
 }
 const SRC = { 'rpn_items.json': 'riftpatchnotes · items', 'rpn_champions.json': 'riftpatchnotes · CN builds', 'wl_champions.json': 'wildlegends · guides', 'china_top.json': 'wildlegends · China top', 'wl_videos.json': 'Riot · ability videos', 'wrmeta.json': 'wr-meta · guides + tiers' }
@@ -47,7 +61,7 @@ const tone = st => ({ ok: 'bg-win/15 text-win', partial: 'bg-even/15 text-even',
         <div class="text-xs text-mist-400">{{ s.tz }}</div>
       </div>
       <div class="panel p-4">
-        <div class="eyebrow mb-1">{{ en ? 'Patch check (every 6 h)' : 'Kiểm tra patch (6 giờ/lần)' }}</div>
+        <div class="eyebrow mb-1">{{ en ? 'Patch check (every 12 h)' : 'Kiểm tra patch (12 giờ/lần)' }}</div>
         <div class="font-display text-2xl font-bold text-mist-100">{{ s.patchCheck?.patch || s.itemsPatch || '–' }}</div>
         <div class="text-xs text-mist-400">{{ fmt(s.patchCheck?.at) }}<span v-if="s.patchCheck?.error" class="text-loss"> · {{ s.patchCheck.error }}</span></div>
       </div>
@@ -91,6 +105,35 @@ const tone = st => ({ ok: 'bg-win/15 text-win', partial: 'bg-even/15 text-even',
         <div v-if="s.meta" class="mt-3 text-xs leading-relaxed text-mist-400">
           {{ s.meta.items }} items · {{ s.meta.champions }} champions · guides {{ s.meta.withGuide }} · China top {{ s.meta.withChina }} · videos {{ s.meta.withVideo }}
         </div>
+      </div>
+    </div>
+
+    <div v-if="arc" class="grid gap-4 lg:grid-cols-2">
+      <div class="panel p-4 sm:p-5">
+        <h2 class="panel-title mb-1">{{ en ? 'Saved copies' : 'Bản lưu dữ liệu' }}</h2>
+        <p class="mb-3 text-xs text-mist-400">{{ en ? `Data is saved before every crawl; the last ${arc.keep} are kept.` : `Dữ liệu được lưu trước mỗi lần crawl, giữ ${arc.keep} bản gần nhất.` }}</p>
+        <p v-if="!arc.archives.length" class="text-sm text-mist-400">{{ en ? 'None yet: the first one is made before the next crawl.' : 'Chưa có: bản đầu tiên được lưu trước lần crawl tới.' }}</p>
+        <div v-for="(a, i) in arc.archives" :key="a.name" class="flex items-center gap-3 border-b border-white/[0.05] py-2 text-sm last:border-0">
+          <span class="min-w-0 flex-1">
+            <span class="block text-mist-200">{{ fmt(a.at) }}</span>
+            <span class="text-xs text-mist-400">{{ en ? 'before' : 'trước' }} · {{ arcJob(a.job) }} · {{ Math.round(a.size / 1024) }} KB</span>
+          </span>
+          <button class="chip" :disabled="!!s.running.job" :class="s.running.job && 'opacity-40'" @click="restore(a)">{{ en ? 'Restore' : 'Khôi phục' }}</button>
+        </div>
+      </div>
+      <div class="panel p-4 sm:p-5">
+        <h2 class="panel-title mb-1">{{ en ? 'Data check' : 'Kiểm tra dữ liệu' }}</h2>
+        <p class="mb-3 text-xs text-mist-400">{{ en
+          ? 'After each crawl: an entry that lost its content keeps the old copy; a file that lost over 20% is not used.'
+          : 'Sau mỗi lần crawl: mục nào bị rỗng thì giữ bản cũ; file nào hụt hơn 20% thì không dùng file mới.' }}</p>
+        <template v-if="arc.guard">
+          <div class="mb-2 text-xs text-mist-400">{{ fmt(arc.guard.at) }} · {{ arcJob(arc.guard.job) }}</div>
+          <p v-if="!arc.guard.notes.length" class="text-sm text-win">✔ {{ en ? 'Nothing unusual' : 'Không có gì bất thường' }}</p>
+          <ul v-else class="space-y-1.5 text-sm text-even">
+            <li v-for="n in arc.guard.notes" :key="n" class="break-words">⚠ {{ n }}</li>
+          </ul>
+        </template>
+        <p v-else class="text-sm text-mist-400">{{ en ? 'Not run yet.' : 'Chưa chạy lần nào.' }}</p>
       </div>
     </div>
 

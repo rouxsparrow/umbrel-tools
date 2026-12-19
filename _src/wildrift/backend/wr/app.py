@@ -90,7 +90,7 @@ def status():
         "next": {j.id: j.next_run_time.isoformat() for j in sched.get_jobs()} if sched else {},
         "patchCheck": get_kv("patch_check"), "itemsPatch": get_kv("items_patch"),
         "files": files, "meta": (get_kv("bootstrap") or {}).get("meta"),
-        "jobs": list(jobs.JOBS), "tz": jobs.TZ,
+        "jobs": [j for j in jobs.JOBS if j != "restore"], "tz": jobs.TZ,
     }
 
 
@@ -98,6 +98,21 @@ def status():
 def run(job: str):
     ok, msg = jobs.start_job(job, "manual")
     return JSONResponse({"ok": ok, "message": msg}, status_code=202 if ok else 409)
+
+
+@app.get("/api/archive")
+def archive_list():
+    from wr import archive
+    from wr.db import get_kv
+    return {"archives": archive.listing(), "keep": archive.KEEP, "guard": get_kv("guard")}
+
+
+@app.post("/api/archive/{name}/restore")
+def archive_restore(name: str):
+    ok, msg = jobs.start_restore(name)
+    if not ok:
+        raise HTTPException(409, msg)
+    return {"ok": True, "message": msg}
 
 
 @app.get("/api/runs/{run_id}/log")

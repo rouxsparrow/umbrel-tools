@@ -122,7 +122,7 @@ const srcNote = computed(() => ({
         <div v-if="!rank" class="max-w-2xl rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 text-sm text-mist-400 backdrop-blur">{{ t('noLaneData') }}</div>
         <div v-else class="grid max-w-2xl grid-cols-4 gap-2">
           <div v-for="tile in [
-              { k: 'rank', v: '#' + rank.rank, sub: `T${rank.tier} · ${rank.rank}/${rank.of}`, cls: 'gold-text' },
+              { k: 'rank', v: '#' + rank.rank, sub: `${rank.rank}/${rank.of}`, cls: 'gold-text' },
               { k: 'winrate', s: 'wrShort', v: pct(rank.wr, 2), cls: wrClass(rank.wr), d: trend && rank.wr - trend.prev.wr },
               { k: 'pickrate', s: 'pickShort', v: pct(rank.pick, 2), cls: 'text-mist-100' },
               { k: 'banrate', s: 'banShort', v: pct(rank.ban, 2), cls: 'text-mist-100' }]" :key="tile.k"

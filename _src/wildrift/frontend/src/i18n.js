@@ -45,6 +45,7 @@ const D = {
   stats: ['Chỉ số', 'Stats'], passives: ['Nội tại / kích hoạt', 'Passives / actives'],
   recipe: ['Công thức', 'Build path'], buildsInto: ['Lên thành', 'Builds into'], related: ['Món liên quan', 'Related items'],
   usedBy: ['Tướng hay lên', 'Champions who build it'], history: ['Lịch sử cân bằng', 'Patch history'],
+  wmItemTip: ['Mẹo dùng', 'Tips'],
   when: ['Khi nào nên mua', 'When to buy'], strategy: ['Tóm tắt chiến thuật', 'Strategic summary'],
   buy: ['Nên mua khi', 'Buy when'], avoid: ['Tránh mua khi', 'Avoid when'], contexts: ['Bối cảnh build', 'Build contexts'],
   mistakes: ['Lỗi thường gặp', 'Common mistakes'], faq: ['Câu hỏi thường gặp', 'FAQ'],
@@ -54,6 +55,11 @@ const D = {
   alt: ['thay thế', 'alternative'], popular: ['phổ biến', 'popular'], pick: ['chọn', 'pick'],
   sources: ['Nguồn', 'Sources'], updated: ['Cập nhật', 'Updated'], video: ['Video kỹ năng', 'Ability preview'],
   passive: ['Nội tại', 'Passive'],
+  untiered: ['Chưa có tier', 'No tier'],
+  tierList: ['Tier list', 'Tier list'], tierNote: ['Tier xếp hạng của wr-meta theo đường và bậc rank. Rê chuột để xem tỉ lệ thắng/chọn/cấm.', "wr-meta ranked tiers by lane and rank bracket. Hover for win/pick/ban rates."],
+  allLanes: ['Tất cả', 'All'], tierScore: ['Điểm', 'Score'], noTier: ['Chưa có số liệu tier wr-meta.', 'No wr-meta tier data yet.'],
+  trend: ['Xu hướng', 'Trend'],
+  timing: ['Mốc giờ', 'Timers'],
   matchup: ['Đối đầu', 'Matchup'], youPlay: ['Bạn chơi', 'You play'], enemyTeam: ['Đội địch', 'Enemy team'],
   pickYours: ['Chọn tướng của bạn', 'Pick your champion'], pickEnemy: ['Thêm tướng địch', 'Add an enemy'],
   matchupHint: ['Chọn tướng của bạn và 1–5 tướng địch. Một tướng địch: xem đối đầu trực tiếp. Nhiều tướng: gợi ý đồ theo cả đội hình.', 'Pick your champion and 1–5 enemies. One enemy: head-to-head. Several: item advice for the whole team.'],
@@ -75,6 +81,8 @@ const D = {
   orderOf: ['theo', 'from'], tierLbl: ['Tier', 'Tier'],
   wmEnglish: ['nội dung tiếng Anh', 'English'], toc: ['Mục lục', 'Sections'], abilityTips: ['Mẹo kỹ năng', 'Ability tips'],
   counterItemsTitle: ['Trang bị khắc chế', 'Items to counter'],
+  counterTeam: ['Trang bị khắc chế đội địch', 'Items against this team'],
+  counterTeamNote: ['Gộp từ mục Trang bị khắc chế của wr-meta cho từng tướng địch. Viền vàng: món anh hay lên với tướng này.', "Merged from wr-meta's counter items for each enemy. Gold ring: items you usually build on this champion."],
   wmLaning: ['Đi đường khi gặp {n}', 'Laning against {n}'], wmStrategy: ['Chiến thuật khi gặp {n}', 'Strategy vs {n}'],
   wmSpikes: ['Thời điểm mạnh của {n}', '{n} power spikes'], wmStrengths: ['Điểm mạnh', 'Strengths'], wmWeak: ['Điểm yếu', 'Weaknesses'],
   buildsTitle: ['Build', 'Builds'], srcGuide: ['Bài hướng dẫn wildlegends', 'wildlegends guide'], srcWrc: ['Build theo tình huống, dữ liệu ngày', 'Situational builds, data from'],
@@ -94,6 +102,14 @@ const D = {
 }
 export const t = k => (D[k] ? D[k][lang.value === 'en' ? 1 : 0] : k)
 export const L = o => (o == null ? '' : typeof o === 'string' || Array.isArray(o) ? o : o[lang.value] ?? o.vi ?? o.en ?? '')
+
+const COUNTER_VI = { 'MAGIC RESIST': 'Kháng phép', ARMOR: 'Giáp', 'REDUCE HEALING': 'Giảm hồi máu',
+  'CLEANSE OR BLOCK SPELLS': 'Giải / chặn hiệu ứng', 'GAIN A SHIELD': 'Tạo lá chắn', HEALTH: 'Máu',
+  'MOVEMENT SPEED': 'Tốc độ di chuyển', TENACITY: 'Kháng hiệu ứng', 'ATTACK SPEED SLOW': 'Giảm tốc đánh',
+  'REDUCE ATTACK SPEED': 'Giảm tốc đánh', 'REDUCE MOBILITY': 'Hạn chế cơ động', 'REDUCE SHIELDS': 'Phá lá chắn',
+  'HEALTH DAMAGE': 'Sát thương theo % máu', PENETRATION: 'Xuyên giáp / xuyên kháng', 'HYBRID RESISTANCES': 'Giáp và kháng phép',
+  'REVEAL ENEMIES': 'Lộ diện kẻ địch' }
+export const counterTitle = x => (lang.value === 'en' ? x : COUNTER_VI[x] || x)
 
 export const LANES = ['Top', 'Jungle', 'Mid', 'ADC', 'Support']
 const LANE_VI = { Top: 'Đường trên', Jungle: 'Đi rừng', Mid: 'Đường giữa', ADC: 'Xạ thủ', Support: 'Hỗ trợ' }

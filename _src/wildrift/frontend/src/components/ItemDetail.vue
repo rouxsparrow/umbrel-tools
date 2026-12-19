@@ -78,6 +78,14 @@ const related = computed(() => {
       </div>
     </section>
 
+    <section v-if="it.wmTip" class="rounded-2xl border border-white/[0.06] bg-ink-800/40 p-4">
+      <div class="mb-2 flex items-baseline justify-between gap-2">
+        <h3 class="panel-title">{{ t('wmItemTip') }}</h3>
+        <span class="text-[0.6875rem] text-mist-400">wr-meta</span>
+      </div>
+      <p class="text-sm leading-relaxed text-mist-300">{{ it.wmTip[en ? 'en' : 'vi'] }}</p>
+    </section>
+
     <section v-if="c.strategy && !wf">
       <h3 class="panel-title mb-2">{{ t('strategy') }}</h3>
       <p class="text-sm leading-relaxed text-mist-300">{{ L(c.strategy) }}</p>

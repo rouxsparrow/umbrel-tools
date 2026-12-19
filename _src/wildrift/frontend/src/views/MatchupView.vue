@@ -1,8 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, champBy, itemBy, getJSON, pins, lang } from '../store'
-import { t, LANES, laneName, wrClass, skillName } from '../i18n'
+import { db, champBy, itemBy, getJSON, pins, lang, itemName } from '../store'
+import { t, LANES, laneName, wrClass, skillName, counterTitle } from '../i18n'
+import { vTip } from '../tip'
 import { threats, buildClass, suggest } from '../situational'
 import WrIcon from '../components/WrIcon.vue'
 import ItemRef from '../components/ItemRef.vue'
@@ -30,6 +31,27 @@ watch(meSlug, async s => { myDoc.value = s ? await getJSON(`/api/champions/${s}`
 const foeSlug = computed(() => (vs.value.length === 1 ? vs.value[0] : null))
 watch(foeSlug, async s => { foeDoc.value = s ? await getJSON(`/api/champions/${s}`).catch(() => null) : null }, { immediate: true })
 
+// every enemy's document, for wr-meta's counter items (merged below)
+const foeDocs = ref({})
+watch(vs, async list => {
+  for (const s of list) if (!foeDocs.value[s]) {
+    const d = await getJSON(`/api/champions/${s}`).catch(() => null)
+    if (d) foeDocs.value = { ...foeDocs.value, [s]: d }
+  }
+}, { immediate: true })
+const counterRows = computed(() => {
+  const rows = new Map()
+  for (const s of vs.value) {
+    const d = foeDocs.value[s], wm = (lang.value === 'vi' && d?.wmVi) || d?.wm
+    for (const r of wm?.counterItems || []) {
+      const row = rows.get(r.title) || { title: r.title, who: [], items: new Map() }
+      row.who.push(champBy.value[s])
+      for (const x of r.items || []) row.items.set(x.name, x)
+      rows.set(r.title, row)
+    }
+  }
+  return [...rows.values()].map(r => ({ ...r, items: [...r.items.values()] })).sort((a, b) => b.who.length - a.who.length)
+})
 const th = computed(() => threats(enemies.value))
 const bclass = computed(() => buildClass(me.value, lane.value))
 const tips = computed(() => (me.value ? suggest(db.rules || [], th.value, bclass.value, bclass.value === 'support' && me.value.traits?.cls === 'Tank') : []))
@@ -147,6 +169,32 @@ const profile = computed(() => [
           <p class="mt-1 text-[0.6875rem] leading-relaxed text-mist-400">{{ t('heuristic') }}</p>
         </section>
 
+        <!-- wr-meta counter items for the whole enemy team -->
+        <section v-if="counterRows.length" class="panel p-4 sm:p-5">
+          <div class="mb-1 flex items-baseline justify-between gap-2">
+            <h2 class="panel-title">{{ t('counterTeam') }}</h2>
+            <span class="text-[0.6875rem] text-mist-400">wr-meta</span>
+          </div>
+          <p class="mb-4 text-[0.6875rem] leading-relaxed text-mist-400">{{ t('counterTeamNote') }}</p>
+          <div class="space-y-2.5">
+            <div v-for="r in counterRows" :key="r.title" class="grid gap-3 rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <div class="font-display text-sm font-bold uppercase tracking-wide text-mist-100">{{ counterTitle(r.title) }}</div>
+                <span class="flex -space-x-1.5">
+                  <WrIcon v-for="e in r.who" :key="e.slug" :src="e.icon" :name="e.name" :size="24" round class="ring-2 ring-ink-800" :title="e.name" />
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <template v-for="x in r.items" :key="x.name">
+                  <ItemRef v-if="x.slug && !x.spell" v-tip="x.tip ? { title: itemName(x), icon: x.icon, text: x.tip } : null" :notitle="!!x.tip" :item="x" :size="40"
+                    class="rounded-lg" :class="myItems.has(x.slug) && 'ring-2 ring-gold-500/60'" />
+                  <WrIcon v-else v-tip="{ title: x.name, icon: x.icon, text: x.tip }" :src="x.icon" :name="x.name" :size="40" class="cursor-help" />
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- head to head -->
         <section v-if="foeSlug" class="panel p-4 sm:p-5">
           <h2 class="panel-title mb-4">{{ t('headToHead') }}</h2>
@@ -191,7 +239,7 @@ const profile = computed(() => [
                     </div>
                   </div>
                 </div>
-                <p v-if="openSkill === s.key" class="mt-2 whitespace-pre-line text-xs leading-relaxed text-mist-300">{{ s.desc.replace(/^(\[[^\]]+\],?\s*)+/, '') }}</p>
+                <p v-if="openSkill === s.key" class="mt-2 whitespace-pre-line text-xs leading-relaxed text-mist-300">{{ ((lang === 'vi' && s.descVi) || s.desc).replace(/^(\[[^\]]+\],?\s*)+/, '') }}</p>
               </button>
             </div>
           </div>

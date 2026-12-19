@@ -13,8 +13,9 @@ onMounted(loadBootstrap)
 const tabs = [
   { to: '/', key: 'champions', match: n => n === 'champions' || n === 'champion', icon: 'M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7z' },
   { to: '/items', key: 'items', match: n => n === 'items', icon: 'M4 7h16v12H4zM9 7V5h6v2' },
+  { to: '/timing', key: 'timing', match: n => n === 'timing', icon: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z' },
   { to: '/matchup', key: 'matchup', match: n => n === 'matchup', icon: 'M5 19 19 5M14 5h5v5M5 5l5 5m4 4 5 5m0-5v5h-5' },
-  { to: '/status', key: 'status', match: n => n === 'status', icon: 'M4 19V9m6 10V5m6 14v-7m4 7H2' },
+  { to: '/status', key: 'status', desktopOnly: true, match: n => n === 'status', icon: 'M4 19V9m6 10V5m6 14v-7m4 7H2' },
 ]
 </script>
 
@@ -56,7 +57,7 @@ const tabs = [
 
     <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.06] bg-ink-900/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
       <div class="grid grid-cols-4">
-        <RouterLink v-for="x in tabs" :key="x.key" :to="x.to" class="flex flex-col items-center gap-1 py-2.5 text-[0.6875rem] font-medium"
+        <RouterLink v-for="x in tabs.filter(x => !x.desktopOnly)" :key="x.key" :to="x.to" class="flex flex-col items-center gap-1 py-2.5 text-[0.6875rem] font-medium"
           :class="x.match(route.name) ? 'text-gold-300' : 'text-mist-400'">
           <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path :d="x.icon"/></svg>
           {{ t(x.key) }}

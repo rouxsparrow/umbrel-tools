@@ -355,6 +355,25 @@ def parse_guide(html):
     return out
 
 
+def parse_item_tips(html):
+    """/items/: one card per item (also runes, spells, trinkets: those carry no tips). {item name: tip}."""
+    soup = BeautifulSoup(html, "html.parser")
+    out = {}
+    for card in soup.select('[data-equip-pane="items"] article[data-equip-card]'):
+        icon = card.select_one(".wrm2-game-icon--item")
+        tip = card.select_one(".wrm2-game-tips")
+        if not icon or not tip:
+            continue
+        name = icon.get("data-wrm-image-fallback") or ""
+        head = tip.find("strong")
+        if head:
+            head.decompose()  # "<name> TIPS:"
+        text = re.sub(r"\s+", " ", tip.get_text(" ")).strip()
+        if name and text:
+            out[name] = text
+    return out
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -371,6 +390,24 @@ def main():
     stats_html = cached("statistic.html", BASE + "/statistic/", True if a.refresh or a.stats_only else False)
     champs, stats, updated = parse_stats(stats_html)
     print(f"stats: {len(champs)} champions, updated {updated}")
+
+    item_tips = prev.get("itemTips") or {}
+    if not a.stats_only:
+        try:
+            item_tips = parse_item_tips(cached("items.html", BASE + "/items/", a.refresh)) or item_tips
+            print(f"item tips: {len(item_tips)}")
+        except Exception as e:
+            print(f"item tips: FAILED {e}", file=sys.stderr)
+
+    if not a.stats_only:  # map art for the Timing page (/timing-map/ is open to everyone)
+        m = ICONS / "timing-map.webp"
+        if a.refresh or not m.exists():
+            try:
+                req = urllib.request.Request(BASE + "/templates/WRM-2/assets/maps/timing-map.webp", headers={"User-Agent": UA})
+                m.write_bytes(urllib.request.urlopen(req, timeout=30).read())
+                time.sleep(1)
+            except Exception as e:
+                print(f"timing map: FAILED {e}", file=sys.stderr)
 
     guides = dict(prev.get("guides") or {})
     if not a.stats_only:
@@ -389,7 +426,7 @@ def main():
 
     OUT.write_text(json.dumps({
         "crawled": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"), "statsUpdated": updated,
-        "champions": champs, "stats": stats, "guides": guides}, ensure_ascii=False), encoding="utf-8")
+        "champions": champs, "stats": stats, "guides": guides, "itemTips": item_tips}, ensure_ascii=False), encoding="utf-8")
     print(f"wrote {OUT} ({len(guides)} guides)")
 
 

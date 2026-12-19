@@ -1,16 +1,13 @@
 <script setup>
 // wr-meta "Counter items": what to buy against this champion, grouped by why (magic resist, anti-heal...).
-import { t } from '../i18n'
+import { t, counterTitle } from '../i18n'
 import { lang, itemName } from '../store'
 import { vTip } from '../tip'
 import ItemRef from './ItemRef.vue'
 import WrIcon from './WrIcon.vue'
 
 defineProps({ rows: Array, name: String })
-const VI = { 'MAGIC RESIST': 'Kháng phép', ARMOR: 'Giáp', 'REDUCE HEALING': 'Giảm hồi máu',
-  'CLEANSE OR BLOCK SPELLS': 'Giải / chặn hiệu ứng', 'GAIN A SHIELD': 'Tạo lá chắn', HEALTH: 'Máu',
-  'MOVEMENT SPEED': 'Tốc độ di chuyển', TENACITY: 'Kháng hiệu ứng', 'ATTACK SPEED SLOW': 'Giảm tốc đánh' }
-const title = x => (lang.value === 'en' ? x : VI[x] || x)
+const title = counterTitle
 const tipOf = x => (x.tip ? { title: x.spell ? x.name : itemName(x), icon: x.icon, text: x.tip } : null)
 </script>
 

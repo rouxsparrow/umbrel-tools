@@ -10,6 +10,8 @@ const router = createRouter({
     { path: '/', name: 'champions', component: ChampionsView },
     { path: '/c/:slug', name: 'champion', component: () => import('./views/ChampionView.vue') },
     { path: '/items/:slug?', name: 'items', component: () => import('./views/ItemsView.vue') },
+    { path: '/tier', redirect: '/' },
+    { path: '/timing', name: 'timing', component: () => import('./views/TimingView.vue') },
     { path: '/matchup', name: 'matchup', component: () => import('./views/MatchupView.vue') },
     { path: '/status', name: 'status', component: () => import('./views/StatusView.vue') },
     { path: '/:p(.*)*', redirect: '/' },

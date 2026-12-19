@@ -182,8 +182,15 @@ def build_items(champs):
         if r["slug"] not in used and r["slug"] not in items:
             items[r["slug"]] = dict(r, rpnUrl=r.get("source"))
 
+    # wr-meta /items/ page: one tip per item, keyed by name (translated through seed/wm_vi.json)
+    WM_ALIAS = {"dominiksregards": "lorddominiksregards", "hextechroketbelt": "hextechrocketbelt",
+                "staffofflowingwaters": "staffofflowingwater", "immortaltreds": "immortaltreads"}  # wr-meta spellings
+    wm_tips = {WM_ALIAS.get(norm(k), norm(k)): v for k, v in (load("wrmeta.json", {}).get("itemTips") or {}).items()}
+    wm_vi_items = load("wm_vi.json", {}, seed=True)
     for it in items.values():
         it.pop("source", None)
+        if (tip := wm_tips.get(norm(it["name"]))):
+            it["wmTip"] = {"en": tip, "vi": wm_vi_items.get(tip, tip)}
         # icons/overrides/ fixes icons the source has wrong (it serves one image for two items)
         it["icon"] = asset(f"icons/overrides/{it['slug']}.png") or asset(f"icons/{it['slug']}.png")
         it["buildsInto"], it["users"] = [], []
@@ -632,7 +639,10 @@ def compact_champ(c):
             "cnWr": pop.get("wr"), "cnPick": pop.get("pick"), "hasChina": bool(c.get("china")),
             "hasVideo": bool(c.get("videos")), "traits": c.get("traits"), "bclass": c.get("bclass"),
             "hasWrc": bool(c.get("wrc")), "tx": c.get("tx"),
-            "wmTier": {b: {ln: v.get("tier") for ln, v in lanes.items()} for b, lanes in (c.get("wmStats") or {}).items()}}
+            "wmTier": {b: {ln: v.get("tier") for ln, v in lanes.items()} for b, lanes in (c.get("wmStats") or {}).items()},
+            # wr-meta ranked stats for the tier list page (brackets the app shows)
+            "wm": {b: {ln: {k: v.get(k) for k in ("tier", "win", "pick", "ban", "trend", "score")} for ln, v in lanes.items()}
+                   for b, lanes in (c.get("wmStats") or {}).items() if b in ("2", "3", "4")} or None}
 
 
 def compact_item(it, champs):
@@ -713,6 +723,7 @@ def main():
         "runes": runes, "spells": spells, "runeLayout": rune_layout,
         "rules": load("situational.json", {}, seed=True).get("rules", []),
         "meta": {"ingested": now.isoformat(timespec="seconds"), "patch": patch,
+                 "wmUpdated": load("wrmeta.json", {}).get("statsUpdated"),
                  "items": len(items), "champions": len(champions),
                  "withGuide": sum(1 for c in champions.values() if c.get("wl")),
                  "withChina": sum(1 for c in champions.values() if c.get("china")),
