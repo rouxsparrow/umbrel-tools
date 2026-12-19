@@ -8,6 +8,10 @@ import ItemRef from '../components/ItemRef.vue'
 import ChinaTop from '../components/ChinaTop.vue'
 import Abilities from '../components/Abilities.vue'
 import WrcBuild from '../components/WrcBuild.vue'
+import WmBuild from '../components/WmBuild.vue'
+import WmCounterItems from '../components/WmCounterItems.vue'
+import TierHex from '../components/TierHex.vue'
+import SectionNav from '../components/SectionNav.vue'
 import WrcMatchups from '../components/WrcMatchups.vue'
 import WrcTips from '../components/WrcTips.vue'
 import RuneBoard from '../components/RuneBoard.vue'
@@ -15,21 +19,23 @@ import BracketPicker from '../components/BracketPicker.vue'
 import PopularBuilds from '../components/PopularBuilds.vue'
 import PatchBadge from '../components/PatchBadge.vue'
 import PatchHistory from '../components/PatchHistory.vue'
-import { runeTip, vTip } from '../tip'
+import { runeTip, vTip, vItemTip } from '../tip'
 
 const route = useRoute(), router = useRouter()
-const c = ref(null), err = ref(null)
+const raw = ref(null), err = ref(null)
 watch(() => route.params.slug, async slug => {
   if (!slug) return
   err.value = null
-  try { c.value = await getJSON(`/api/champions/${slug}`) } catch (e) { err.value = e.message; c.value = null }
+  try { raw.value = await getJSON(`/api/champions/${slug}`) } catch (e) { err.value = e.message; raw.value = null }
 }, { immediate: true })
+// in Vietnamese, the wr-meta texts come from the translated copy (wmVi); a sentence not translated yet stays English
+const c = computed(() => (raw.value && lang.value === 'vi' && raw.value.wmVi ? { ...raw.value, wm: raw.value.wmVi } : raw.value))
 
 const w = computed(() => c.value?.wl || {})
 const lanes = computed(() => {
   if (!c.value) return []
   const s = new Set([...(c.value.lanes || []), ...((w.value.ranks || []).map(r => r.role)),
-    ...Object.values(c.value.tx || {}).flatMap(b => Object.keys(b))])
+    ...Object.values(c.value.tx || {}).flatMap(b => Object.keys(b)), ...Object.keys(c.value.wm?.lanes || {})])
   return LANES.filter(l => s.has(l))
 })
 const lane = computed({
@@ -57,15 +63,25 @@ const trend = computed(() => {
   return rows.length > 1 ? { now: rows[0], prev: rows[1] } : null
 })
 const wrc = computed(() => (c.value?.wrc ? c.value.wrc[lang.value === 'en' ? 'en' : 'vi'] : null))
+// wr-meta: a build per lane, and the S+/S/A/B tier of each lane in the chosen bracket
+const wm = computed(() => c.value?.wm?.lanes?.[lane.value] || null)
+const tierOf = l => c.value?.wmStats?.[bracket.value]?.[l]?.tier || null
+const signals = computed(() => c.value?.wm?.header?.[bracket.value]?.[lane.value]?.signals || [])
 const SRC = computed(() => [
   ['wl', 'wildlegends', guide.value.length && isMain.value],
+  ['wm', 'wr-meta', !!wm.value],
   ['wrc', 'wildriftcore', !!wrc.value],
 ].filter(x => x[2]))
-const srcPick = ref(null)
+// the chosen build tab lives in the URL like the lane, so it survives a trip to an item page and back
+const srcPick = computed({
+  get: () => route.query.src || null,
+  set: v => router.replace({ query: { ...route.query, src: v } }),
+})
 const src = computed(() => (SRC.value.some(x => x[0] === srcPick.value) ? srcPick.value : SRC.value[0]?.[0]))
 const srcNote = computed(() => ({
   wl: `${t('srcGuide')} · ${laneName(w.value.role)}`,
   wrc: `${t('srcWrc')} · ${wrc.value?.updated || ''}`,
+  wm: `${t('wmSrc')} · ${laneName(lane.value)}${c.value?.wm?.updated ? ' · ' + t('updated') + ' ' + c.value.wm.updated : ''}`,
 }[src.value]))
 </script>
 
@@ -93,11 +109,15 @@ const srcNote = computed(() => ({
         <div class="flex flex-wrap items-center gap-2">
           <button v-for="l in lanes" :key="l" @click="lane = l" class="chip backdrop-blur" :class="lane === l ? 'chip-on' : 'bg-ink-900/60'">
             {{ laneName(l) }}<span v-if="l === w.role" class="text-[0.625rem] opacity-70">· {{ t('mainLane') }}</span>
+            <TierHex v-if="tierOf(l)" :tier="tierOf(l)" :size="22" class="-my-1" />
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <BracketPicker />
           <span class="text-[0.625rem] text-mist-400">{{ t('txSrc') }} · {{ (db.meta.txDay || '').split('-').reverse().join('/') }}</span>
+          <span v-if="tierOf(lane)" class="inline-flex items-center gap-2 text-xs text-mist-300" title="wr-meta tier">
+            <TierHex :tier="tierOf(lane)" :size="34" /><span v-for="s in signals" :key="s">{{ s }}</span>
+          </span>
         </div>
         <div v-if="!rank" class="max-w-2xl rounded-xl border border-white/[0.07] bg-ink-900/60 px-3 py-2.5 text-sm text-mist-400 backdrop-blur">{{ t('noLaneData') }}</div>
         <div v-else class="grid max-w-2xl grid-cols-4 gap-2">
@@ -119,7 +139,7 @@ const srcNote = computed(() => ({
     <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
       <div class="min-w-0 space-y-5">
         <!-- builds: one panel, a tab per source -->
-        <section v-if="SRC.length" class="panel p-4 sm:p-5">
+        <section v-if="SRC.length" id="s-build" :data-toc="t('buildsTitle')" class="panel scroll-mt-20 p-4 sm:p-5">
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 class="panel-title">{{ t('buildsTitle') }}</h2>
             <div class="flex gap-1 rounded-xl bg-ink-900/70 p-1">
@@ -147,31 +167,35 @@ const srcNote = computed(() => ({
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
                 <div v-for="g in ['start', 'boots', 'core'].map(k => guide.find(x => x.k === k)).filter(Boolean)" :key="g.k" :class="g.k === 'core' && 'col-span-2 sm:col-span-1'" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
                   <div class="eyebrow mb-2.5 whitespace-nowrap">{{ t(g.k) }}</div>
-                  <div class="flex flex-wrap gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" :size="48" /></div>
+                  <div class="flex flex-wrap gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" v-item-tip="it" notitle :item="it" :size="48" /></div>
                 </div>
               </div>
               <div v-for="g in guide.filter(g => g.k === 'final')" :key="g.k" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
                 <div class="eyebrow mb-2.5">{{ t(g.k) }}</div>
-                <div class="grid grid-cols-6 gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" fluid /></div>
+                <div class="grid grid-cols-6 gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" v-item-tip="it" notitle :item="it" fluid /></div>
               </div>
             </div>
           </div>
 
           <WrcBuild v-else-if="src === 'wrc'" :key="c.slug + lane" :data="wrc" :lane="lane" />
 
+          <WmBuild v-else-if="src === 'wm'" :key="c.slug + lane" :data="wm" />
+
         </section>
 
-        <PopularBuilds v-if="popular" :key="c.slug + popular.players" :data="popular" />
+        <PopularBuilds v-if="popular" id="s-popular" :data-toc="t('popTitle')" class="scroll-mt-20" :key="c.slug + popular.players" :data="popular" />
 
-        <WrcMatchups v-if="wrc" :key="c.slug" :data="wrc" />
+        <WrcMatchups v-if="wrc" id="s-counters" :data-toc="t('wrcCounters')" class="scroll-mt-20" :key="c.slug" :data="wrc" />
 
-        <ChinaTop v-if="china" :group="china" />
+        <ChinaTop v-if="china" id="s-china" :data-toc="t('chinaTop')" class="scroll-mt-20" :group="china" />
 
-        <Abilities :champ="c" />
+        <Abilities id="s-skills" :data-toc="t('abilities')" class="scroll-mt-20" :champ="c" :lane="lane" />
 
-        <WrcTips v-if="wrc" :data="wrc" :champ="c" />
+        <WmCounterItems id="s-counteritems" :data-toc="t('counterItemsTitle')" class="scroll-mt-20" v-if="(c.wm?.counterItems || []).length" :rows="c.wm.counterItems" :name="c.name" />
 
-        <section v-if="(c.patches || []).length" class="panel p-4 sm:p-5">
+        <WrcTips id="s-tips" :data-toc="t('wrcTips')" class="scroll-mt-20" v-if="wrc || c.wm" :key="c.slug" :data="wrc" :wm="c.wm" :lane="lane" :champ="c" />
+
+        <section v-if="(c.patches || []).length" id="s-patch" :data-toc="t('champHistory')" class="panel scroll-mt-20 p-4 sm:p-5">
           <h2 class="panel-title mb-3">{{ t('champHistory') }}</h2>
           <PatchHistory :entries="c.patches" :show="3" />
         </section>
@@ -179,7 +203,7 @@ const srcNote = computed(() => ({
 
       <aside class="min-w-0 space-y-5">
 
-        <section v-if="m || counters['Strong Against'] || counters['Weak Against']" class="panel p-4 sm:p-5">
+        <section v-if="m || counters['Strong Against'] || counters['Weak Against']" id="s-matchups" :data-toc="t('matchups')" class="panel scroll-mt-20 p-4 sm:p-5">
           <h2 class="panel-title mb-4">{{ t('matchups') }}</h2>
           <div v-if="m" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
             <div v-for="grp in [{ k: 'easy', list: m.good, tone: 'text-win' }, { k: 'hard', list: m.hard, tone: 'text-loss' }]" :key="grp.k">
@@ -212,6 +236,7 @@ const srcNote = computed(() => ({
         </section>
 
       </aside>
-    </div>
+    <SectionNav :watch-key="c.slug + lane" />
+  </div>
   </article>
 </template>

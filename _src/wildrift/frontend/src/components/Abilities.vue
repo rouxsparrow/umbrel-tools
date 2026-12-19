@@ -1,10 +1,12 @@
 <script setup>
 // Ability preview video (Riot clips saved in videos/, never streamed from Riot) + ability descriptions + skill order.
 import { computed, ref, watch } from 'vue'
-import { t, skillName } from '../i18n'
+import { t, skillName, laneName } from '../i18n'
+import { lang } from '../store'
 import WrIcon from './WrIcon.vue'
+import WmText from './WmText.vue'
 
-const p = defineProps({ champ: Object })
+const p = defineProps({ champ: Object, lane: String })
 const KEYS = ['passive', 'q', 'w', 'e', 'r']
 const skills = computed(() => Object.fromEntries(((p.champ.wl || {}).skills || []).map(s => [s.key, s])))
 const keys = computed(() => KEYS.filter(k => skills.value[k] || (p.champ.videos || {})[k]))
@@ -12,6 +14,7 @@ const cur = ref('q')
 watch(() => p.champ.slug, () => { cur.value = keys.value.includes('q') ? 'q' : keys.value[0] }, { immediate: true })
 const video = computed(() => { const v = (p.champ.videos || {})[cur.value]; return v?.local || null })
 const skill = computed(() => skills.value[cur.value])
+const wmTips = computed(() => p.champ.wm?.abilities?.[cur.value]?.tips || [])
 // Safari only autoplays when the element is muted before playback starts; Vue sets `muted` as a property
 // after creation, so set it on mount and start playback ourselves.
 const startVideo = el => {
@@ -20,9 +23,20 @@ const startVideo = el => {
   const go = () => el.play().catch(() => {})
   if (el.readyState >= 2) go(); else el.addEventListener('loadeddata', go, { once: true })
 }
-const desc = computed(() => (skill.value?.desc || '').replace(/^\[[^\]]+\](,\s*\[[^\]]+\])*\s*\n?/, ''))
-const tags = computed(() => (skill.value?.desc || '').match(/^(\[[^\]]+\](,\s*)?)+/)?.[0].match(/[^[\],\s][^\]]*/g) || [])
-const order = computed(() => (p.champ.wl || {}).skillOrder || {})
+const rawDesc = computed(() => (lang.value === 'vi' && skill.value?.descVi) || skill.value?.desc || '')
+const desc = computed(() => rawDesc.value.replace(/^\[[^\]]+\](,\s*\[[^\]]+\])*\s*\n?/, ''))
+const TAG_VI = { magic: 'Phép', physical: 'Vật lý', true: 'Chuẩn', passive: 'Nội tại', control: 'Khống chế', 'crowd control': 'Khống chế', cc: 'Khống chế',
+  mobility: 'Cơ động', dash: 'Lướt', empower: 'Cường hóa', empowerment: 'Cường hóa', slow: 'Làm chậm', buff: 'Tăng sức mạnh', heal: 'Hồi máu',
+  restore: 'Hồi phục', debuff: 'Hiệu ứng xấu', 'negative effect': 'Hiệu ứng xấu', block: 'Chặn', 'area of effect damage': 'Sát thương diện rộng',
+  'ally amplification': 'Hỗ trợ đồng minh', 'global ally aid': 'Hỗ trợ toàn bản đồ', vision: 'Tầm nhìn', invulnerability: 'Bất khả xâm phạm',
+  immortality: 'Bất tử', resistances: 'Kháng', 'físico': 'Vật lý', 'avanço': 'Lướt' }
+const tags = computed(() => ((skill.value?.desc || '').match(/^(\[[^\]]+\](,\s*)?)+/)?.[0].match(/[^[\],\s][^\]]*/g) || [])
+  .map(x => (lang.value === 'vi' && TAG_VI[x.toLowerCase()]) || x))
+// skill order: wr-meta's for the lane shown, else the wildlegends guide's (its own lane)
+const wmOrder = computed(() => p.champ.wm?.lanes?.[p.lane]?.skillOrder || null)
+const order = computed(() => wmOrder.value || (p.champ.wl || {}).skillOrder || {})
+const orderSrc = computed(() => wmOrder.value ? `wr-meta · ${laneName(p.lane)}`
+  : p.champ.wl?.role ? `wildlegends · ${laneName(p.champ.wl.role)}` : '')
 const maxOrder = computed(() => ['q', 'w', 'e'].filter(k => order.value[k]).sort((a, b) => {
   const last = k => Math.max(...order.value[k]); return last(a) - last(b)
 }))
@@ -54,13 +68,17 @@ const maxOrder = computed(() => ['q', 'w', 'e'].filter(k => order.value[k]).sort
         </div>
         <p class="whitespace-pre-line text-sm leading-relaxed text-mist-300">{{ desc }}</p>
       </div>
+      <div v-if="wmTips.length" class="mt-4 border-t border-white/[0.06] pt-3">
+        <h3 class="eyebrow mb-2 text-emerald-300">{{ t('abilityTips') }} <span class="ml-1 normal-case tracking-normal text-mist-400">· wr-meta</span></h3>
+        <div class="space-y-2 text-sm leading-relaxed text-mist-300"><WmText v-for="(x, i) in wmTips" :key="i" :text="x" /></div>
+      </div>
     </div>
     </div>
     <div class="px-4 pb-4 sm:px-5 sm:pb-5">
 
       <div v-if="maxOrder.length" class="mt-1">
         <div class="mb-2 flex items-center justify-between">
-          <h3 class="eyebrow">{{ t('skillOrder') }}</h3>
+          <h3 class="eyebrow">{{ t('skillOrder') }} <span v-if="orderSrc" class="ml-1 normal-case tracking-normal text-mist-400">· {{ orderSrc }}</span></h3>
           <span class="text-xs text-mist-300">
             <template v-for="(k, i) in maxOrder" :key="k"><b class="text-gold-300">{{ k.toUpperCase() }}</b><span v-if="i < maxOrder.length - 1" class="px-1 text-mist-400">›</span></template>
           </span>

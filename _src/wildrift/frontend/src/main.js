@@ -15,8 +15,16 @@ const router = createRouter({
     { path: '/:p(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, from, saved) {
-    if (saved) return saved
+    // coming back (e.g. closing an item opened from a champion page): the page loads its data first, so wait
+    // until it is tall enough to scroll to where it was, for up to 2 s
+    if (saved) return new Promise(resolve => {
+      const t0 = Date.now()
+      const tick = () => (document.documentElement.scrollHeight >= saved.top + window.innerHeight || Date.now() - t0 > 2000
+        ? resolve(saved) : requestAnimationFrame(tick))
+      tick()
+    })
     if (to.name === 'items' && from.name === 'items') return false
+    if (to.path === from.path) return false // only the query changed (lane, tab): stay where you are
     return { top: 0 }
   },
 })

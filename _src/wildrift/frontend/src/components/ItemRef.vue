@@ -2,14 +2,14 @@
 import { itemName } from '../store'
 // An item icon that opens the item. `ref` is {slug, name, icon}.
 import WrIcon from './WrIcon.vue'
-defineProps({ item: Object, size: { type: Number, default: 40 }, label: Boolean, fluid: Boolean })
+defineProps({ notitle: Boolean, item: Object, size: { type: Number, default: 40 }, label: Boolean, fluid: Boolean })
 </script>
 <template>
-  <RouterLink v-if="item && item.slug" :to="`/items/${item.slug}`" class="group items-center gap-2" :class="fluid ? 'block' : 'inline-flex'" :title="itemName(item)">
+  <RouterLink v-if="item && item.slug" :to="`/items/${item.slug}`" class="group items-center gap-2" :class="fluid ? 'block' : 'inline-flex'" :title="notitle ? null : itemName(item)">
     <WrIcon :src="item.icon" :name="itemName(item)" :size="size" :fluid="fluid" class="transition group-hover:ring-gold-400/70" />
     <span v-if="label" class="text-sm text-mist-200 group-hover:text-gold-300">{{ itemName(item) }}</span>
   </RouterLink>
-  <span v-else-if="item" class="items-center gap-2" :class="fluid ? 'block' : 'inline-flex'" :title="itemName(item)">
+  <span v-else-if="item" class="items-center gap-2" :class="fluid ? 'block' : 'inline-flex'" :title="notitle ? null : itemName(item)">
     <WrIcon :src="item.icon" :name="itemName(item)" :size="size" :fluid="fluid" />
     <span v-if="label" class="text-sm text-mist-300">{{ itemName(item) }}</span>
   </span>

@@ -2,7 +2,7 @@
 // Mouse: shows on hover. Touch: a tap shows it, a tap elsewhere or a scroll hides it.
 import { reactive } from 'vue'
 
-export const tip = reactive({ open: false, x: 0, y: 0, below: true, title: '', icon: null, sub: '', text: '' })
+export const tip = reactive({ open: false, x: 0, y: 0, below: true, title: '', icon: null, sub: '', text: '', when: null, top: 0, bottom: 0, l: 0, r: 0 })
 
 let current = null
 function show(el) {
@@ -11,7 +11,7 @@ function show(el) {
   const r = el.getBoundingClientRect()
   const below = r.bottom + 220 < window.innerHeight || r.top < 240
   Object.assign(tip, { open: true, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below,
-    title: v.title || '', icon: v.icon || null, sub: v.sub || '', text: v.text || '' })
+    title: v.title || '', icon: v.icon || null, sub: v.sub || '', text: v.text || '', when: null })
   current = el
 }
 export function hideTip() {
@@ -47,4 +47,37 @@ import { db } from './store'
 export function runeTip(r) {
   const x = (r.slug && db.runes?.[r.slug]) || Object.values(db.runes || {}).find(y => y.name === r.name) || {}
   return { title: x.name || r.name, icon: x.icon || r.icon, sub: x.short || r.short, text: x.desc || r.desc }
+}
+
+// Item hover card with "when to buy" (mouse only: on touch the tap opens the item page).
+// v-item-tip="{slug, name, icon}"; the item's page data is fetched once on first hover.
+import { whenOf, loadItem } from './itemWhen'
+import { itemName } from './store'
+async function showItem(el) {
+  const v = el._item
+  if (!v?.slug) return
+  current = el
+  const doc = await loadItem(v.slug)
+  if (current !== el || !doc) return
+  const w = whenOf(doc)
+  if (!w.summary.length && !w.buy.length && !w.avoid.length) return
+  const r = el.getBoundingClientRect()
+  const below = r.bottom + 340 < window.innerHeight || r.top < 360
+  Object.assign(tip, { open: true, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below,
+    title: itemName(doc), icon: doc.icon || v.icon || null, sub: doc.cost ? `${doc.cost}g` : '', text: '', when: w, top: r.top, bottom: r.bottom, l: r.left, r: r.right })
+}
+export const vItemTip = {
+  mounted(el, b) {
+    el._item = b.value
+    el._ienter = e => { if (e.pointerType !== 'touch') showItem(el) }
+    el._ileave = e => { if (e.pointerType !== 'touch') hideTip() }
+    el.addEventListener('pointerenter', el._ienter)
+    el.addEventListener('pointerleave', el._ileave)
+  },
+  updated(el, b) { el._item = b.value },
+  beforeUnmount(el) {
+    el.removeEventListener('pointerenter', el._ienter)
+    el.removeEventListener('pointerleave', el._ileave)
+    if (current === el) hideTip()
+  },
 }

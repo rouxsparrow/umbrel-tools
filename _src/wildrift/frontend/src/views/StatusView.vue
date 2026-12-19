@@ -26,9 +26,10 @@ const JOB = {
   nightly: ['Crawl hằng đêm', 'Nightly crawl', 'Build CN, guide + đối đầu wildlegends, China top, splash, video mới', 'CN builds, wildlegends guides + matchups, China top, splash, new videos'],
   items: ['Chỉ số trang bị', 'Item stats', 'Chạy tự động khi có patch mới', 'Runs by itself on a new patch'],
   china: ['Chỉ China top', 'China top only', 'Top người chơi Trung Quốc', 'Best players in China'],
+  wrmeta: ['Hướng dẫn wr-meta', 'wr-meta guides', 'Tự chạy Chủ nhật 04:00 và khi có patch mới', 'Sundays 04:00 and on a new patch'],
   ingest: ['Gộp lại dữ liệu', 'Re-ingest', 'Không tải gì, chỉ gộp lại', 'No downloads, merge only'],
 }
-const SRC = { 'rpn_items.json': 'riftpatchnotes · items', 'rpn_champions.json': 'riftpatchnotes · CN builds', 'wl_champions.json': 'wildlegends · guides', 'china_top.json': 'wildlegends · China top', 'wl_videos.json': 'Riot · ability videos' }
+const SRC = { 'rpn_items.json': 'riftpatchnotes · items', 'rpn_champions.json': 'riftpatchnotes · CN builds', 'wl_champions.json': 'wildlegends · guides', 'china_top.json': 'wildlegends · China top', 'wl_videos.json': 'Riot · ability videos', 'wrmeta.json': 'wr-meta · guides + tiers' }
 const tone = st => ({ ok: 'bg-win/15 text-win', partial: 'bg-even/15 text-even', failed: 'bg-loss/15 text-loss', running: 'bg-hex-400/15 text-hex-300' }[st] || 'bg-white/10 text-mist-400')
 </script>
 

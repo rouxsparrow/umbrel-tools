@@ -4,8 +4,9 @@ Each step runs a crawler as a subprocess (memory is freed after, a crash cannot 
 A failed step does not stop the job: every crawler keeps the last good data for what it could not fetch,
 and ingest runs at the end either way.
 
-    nightly      05:00  CN builds, wildlegends guides + counters, China top, Tencent stats, patch notes, classes, splash,
-                        new videos, ingest
+    nightly      05:00  CN builds, wildlegends guides + counters, China top, Tencent stats, wr-meta tier stats,
+                        patch notes, classes, splash, new videos, ingest
+    wrmeta       Sun 04:00 and on a new patch: every wr-meta champion guide (1 page/s, ~3 min), ingest
     patch-check  6 h    riftpatchnotes home page: a new patch name -> run "items"
     items        on patch / by hand: item stats, passives and patch history, patch notes, ingest
 """
@@ -36,20 +37,24 @@ STEPS = {
     "classes": ["wr.crawlers.classes"],
     "videos": ["wr.crawlers.wildlegends", "--videos", "all"],
     "items": ["wr.crawlers.riftpatchnotes", "--refresh"],
+    "wrmeta-stats": ["wr.crawlers.wrmeta", "--stats-only"],
+    "wrmeta": ["wr.crawlers.wrmeta", "--refresh"],
     "ingest": ["wr.ingest"],
     # first run: reuse pages already in cache/ (a first run cut off by a restart picks up where it stopped)
     "items-cached": ["wr.crawlers.riftpatchnotes"],
     "champions-cached": ["wr.crawlers.champions"],
     "wildlegends-cached": ["wr.crawlers.wildlegends"],
+    "wrmeta-cached": ["wr.crawlers.wrmeta"],
 }
 JOBS = {
-    "nightly": ["champions", "wildlegends", "china", "tencent", "patches", "classes", "splash", "videos", "ingest"],
-    "items": ["items", "patches", "ingest"],
+    "nightly": ["champions", "wildlegends", "china", "tencent", "patches", "wrmeta-stats", "classes", "splash", "videos", "ingest"],
+    "items": ["items", "patches", "wrmeta", "ingest"],
+    "wrmeta": ["wrmeta", "ingest"],
     "ingest": ["ingest"],
     "china": ["china", "tencent", "ingest"],
     # first start of an empty install (e.g. a fresh Umbrel app): everything, items first
-    "first-run": ["items-cached", "champions-cached", "wildlegends-cached", "china", "tencent", "patches", "classes", "splash", "videos",
-                  "ingest"],
+    "first-run": ["items-cached", "champions-cached", "wildlegends-cached", "china", "tencent", "wrmeta-cached", "patches", "classes", "splash",
+                  "videos", "ingest"],
 }
 COOLDOWN = timedelta(minutes=30)  # a manual run of the same job is refused this soon after the last one
 _lock = threading.Lock()
@@ -142,6 +147,8 @@ def start_scheduler():
     s = BackgroundScheduler(timezone=TZ)
     s.add_job(run_job, "cron", hour=NIGHTLY_HOUR, minute=0, args=["nightly"], id="nightly",
               misfire_grace_time=3 * 3600, coalesce=True)
+    s.add_job(run_job, "cron", day_of_week="sun", hour=4, minute=0, args=["wrmeta"], id="wrmeta",
+              misfire_grace_time=6 * 3600, coalesce=True)
     s.add_job(patch_check, "interval", hours=6, id="patch-check", next_run_time=now() + timedelta(minutes=2),
               coalesce=True)
     with connect() as con:

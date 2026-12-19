@@ -8,6 +8,7 @@ import { t, L, laneName, timeName, wrClass, pct, statName } from '../i18n'
 import WrIcon from './WrIcon.vue'
 import ItemRef from './ItemRef.vue'
 import WrBar from './WrBar.vue'
+import { whenOf } from '../itemWhen'
 
 const p = defineProps({ item: Object })
 const it = computed(() => p.item)
@@ -15,10 +16,10 @@ const en = computed(() => lang.value === 'en')
 const c = computed(() => it.value.content || {})
 // the full wildriftcore page when there is one (seed/wrc_items.json), else Claude's write-up (seed/item_content.json)
 const wf = computed(() => it.value.wrcFull?.[en.value ? 'en' : 'vi'] || null)
-const summary = computed(() => (wf.value?.summary?.length ? wf.value.summary
-  : [c.value.summary ? L(c.value.summary) : it.value.wrc?.summary || ''].filter(Boolean)))
-const buy = computed(() => wf.value?.buy || (en.value && c.value.buy_en ? c.value.buy_en : it.value.guide?.buy || []))
-const avoid = computed(() => wf.value?.avoid || (en.value && c.value.avoid_en ? c.value.avoid_en : it.value.guide?.avoid || []))
+const when = computed(() => whenOf(it.value))
+const summary = computed(() => when.value.summary)
+const buy = computed(() => when.value.buy)
+const avoid = computed(() => when.value.avoid)
 const mistakes = computed(() => wf.value?.mistakes || (c.value.mistakes ? L(c.value.mistakes) : []))
 const contexts = computed(() => wf.value?.contexts
   || (c.value.contexts || []).map(x => ({ title: en.value ? x.title_en : x.title_vi, text: en.value ? x.text_en : x.text_vi })))

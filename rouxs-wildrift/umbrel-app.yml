@@ -2,9 +2,9 @@ manifestVersion: 1
 id: rouxs-wildrift
 name: Wild Rift Companion
 tagline: Tra cứu build, trang bị, khắc chế Wild Rift lúc đang chơi
-icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.2.5
+icon: https://raw.githubusercontent.com/rouxsparrow/umbrel-tools/main/_src/wildrift/frontend/public/icon.svg?v=0.2.6
 category: gaming
-version: "0.2.5"
+version: "0.2.6"
 port: 2990
 description: >-
   Web app tra cứu Wild Rift cho cả nhà, mở trên điện thoại khi đang chơi.
@@ -32,6 +32,7 @@ repo: https://github.com/rouxsparrow/umbrel-tools
 support: https://github.com/rouxsparrow/umbrel-tools/issues
 gallery: []
 releaseNotes: >-
+  0.2.6: tích hợp wr-meta: build/ngọc/thứ tự kỹ năng theo đường, huy hiệu tier, mẹo kỹ năng, trang bị khắc chế, combo và mẹo đi đường; mục lục nhảy nhanh giữa các khối; tooltip Khi nào nên mua ở tab wildlegends; dịch tiếng Việt toàn bộ nội dung wr-meta và mô tả kỹ năng; crawl wr-meta theo lịch (tier mỗi đêm, hướng dẫn mỗi Chủ nhật và khi có patch)
   0.2.5: khối Kỹ năng chuyển xuống giữa Top builds từ Trung Quốc và Mẹo & cơ chế
   0.2.4: chữ to hơn trên máy tính; Kỹ năng chuyển vào cột chính (video to, kỹ năng bên dưới); Khắc chế và Đối đầu ảnh tướng to hơn, bỏ thanh %; Món lõi đổi thành Đồ chính
   0.2.3: báo buff/nerf cho tướng và trang bị đã ghim, huy hiệu patch, ghim trang bị, lịch sử patch của tướng; nút tăng/giảm khi sắp xếp, bỏ Kim Cương+ và xếp theo Hạng; /api/version; hộp chờ seed

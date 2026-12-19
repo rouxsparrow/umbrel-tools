@@ -369,6 +369,70 @@ def build_champions(champs, items, match_item):
         wrc[norm(en["slug"])] = {"en": en, "vi": vi or en, "translated": bool(vi)}  # cho-gath -> chogath
 
     tencent = tencent_stats()
+
+    # wr-meta.com guides (per-lane builds, runes, skill order) and ranked tiers: data/wrmeta.json, wr.crawlers.wrmeta
+    wmraw = load("wrmeta.json", {})
+    wm_vi = load("wm_vi.json", {}, seed=True)
+    skill_vi = load("skill_vi.json", {}, seed=True)
+
+    def skill_desc_vi(desc):
+        # line by line: the tag line stays (the app translates tags), other lines from the dictionary
+        out = []
+        for i, l in enumerate((desc or "").split("\n")):
+            out.append(l if (i == 0 and l.startswith("[")) else skill_vi.get(l.strip(), l))
+        return "\n".join(out)
+    WM_TEXT = {"tips", "text", "why", "tip", "itemTips", "desc", "short", "effect", "signals"}
+    WM_SKIP = {"name", "label", "icon", "url", "key", "kind", "slug", "tier", "trend", "difficulty", "tone", "join",
+               "title", "effects", "spell"}
+
+    def wm_translate(o, d, key=None):
+        if isinstance(o, dict):
+            return {k: wm_translate(v, d, k if k in WM_TEXT else (None if k in WM_SKIP else key)) for k, v in o.items()}
+        if isinstance(o, list):
+            return [wm_translate(v, d, key) for v in o]
+        return d.get(o, o) if isinstance(o, str) and key else o
+
+    wm_by = {}
+    for k, g in (wmraw.get("champions") or {}).items():
+        for key in (k, g.get("name")):
+            sl = champ_by.get(norm(key)) or champ_by.get(norm((key or "").split("&")[0]))
+            if sl:
+                wm_by.setdefault(sl, k)
+
+    def wm_item(x):
+        if x.get("join"):
+            return x
+        r = item_ref(x["name"])
+        if not r["icon"]:
+            r["icon"] = "/" + x["icon"] if x.get("icon") else None
+        out = dict(x, **r)
+        if x.get("alts"):
+            out["alts"] = [wm_item(a) for a in x["alts"]]
+        return out
+
+    def wm_named(reg, x):
+        r = named(reg, x["name"])
+        return dict(x, slug=r["slug"], icon=r["icon"] or ("/" + x["icon"] if x.get("icon") else None),
+                    **({"alts": [wm_named(reg, a) for a in x["alts"]]} if x.get("alts") else {}))
+
+    def wm_guide(g):
+        g = json.loads(json.dumps(g))
+        for ln in g.get("lanes", {}).values():
+            for k in ("start", "core", "boots", "example"):
+                ln[k] = [wm_item(x) for x in ln.get(k) or []]
+            ln["spells"] = [wm_named(spell_by, x) for x in ln.get("spells") or []]
+            r = ln.get("runes") or {}
+            if r.get("keystone"):
+                r["keystone"] = wm_named(rune_by, r["keystone"])
+            for pth in r.get("paths") or []:
+                pth["runes"] = [wm_named(rune_by, x) for x in pth["runes"]]
+        for row in g.get("counterItems") or []:  # Ignite sits among the items there: a spell
+            row["items"] = [dict(wm_named(spell_by, x), spell=True) if norm(x["name"]) in spell_by else wm_item(x) for x in row["items"]]
+        for cb in g.get("combos") or []:
+            for st in cb["steps"]:
+                st["icon"] = "/" + st["icon"] if st.get("icon") else None
+        return g
+
     out = {}
     for c in champs:
         c = dict(c)
@@ -393,6 +457,8 @@ def build_champions(champs, items, match_item):
                 sk["icon"] = (asset(f"icons/skills/{w['wlSlug']}-{sk['key']}.webp")
                               or asset(f"icons/skills/{w['wlSlug']}-{sk['key']}.png"))
                 sk.pop("iconUrl", None)
+                if skill_vi:
+                    sk["descVi"] = skill_desc_vi(sk.get("desc"))
             for lst in (w.get("counters") or {}).values():
                 for x in lst:
                     x["slug"] = cslug(x)
@@ -434,6 +500,14 @@ def build_champions(champs, items, match_item):
         tx = tencent.get(norm(c["slug"]))
         if tx:
             c["tx"] = tx
+        wk = wm_by.get(c["slug"])
+        if wk:
+            if (wmraw.get("guides") or {}).get(wk):
+                c["wm"] = wm_guide(wmraw["guides"][wk])
+                if wm_vi:  # Vietnamese copy from seed/wm_vi.json (translate/wm_texts.py); untranslated stays English
+                    c["wmVi"] = wm_translate(c["wm"], wm_vi)
+            if (wmraw.get("stats") or {}).get(wk):
+                c["wmStats"] = wmraw["stats"][wk]  # {bracket: {lane: {tier, win, pick, ban, trend, score}}}
         for x in c.get("builds", []):
             for lst in (x.get("cores", []), x.get("boots", [])):
                 for b in lst:
@@ -557,7 +631,8 @@ def compact_champ(c):
                       for r in w.get("ranks") or [] if r.get("role")},
             "cnWr": pop.get("wr"), "cnPick": pop.get("pick"), "hasChina": bool(c.get("china")),
             "hasVideo": bool(c.get("videos")), "traits": c.get("traits"), "bclass": c.get("bclass"),
-            "hasWrc": bool(c.get("wrc")), "tx": c.get("tx")}
+            "hasWrc": bool(c.get("wrc")), "tx": c.get("tx"),
+            "wmTier": {b: {ln: v.get("tier") for ln, v in lanes.items()} for b, lanes in (c.get("wmStats") or {}).items()}}
 
 
 def compact_item(it, champs):
