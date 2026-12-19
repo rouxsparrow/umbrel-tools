@@ -1,6 +1,7 @@
 <script setup>
 // The champion list is the wr-meta tier list: S+/S/A/B rows per lane, for the rank bracket picked.
 import { computed, ref, watch } from 'vue'
+import { queryRef } from '../queryRef'
 import { db, pins } from '../store'
 import { t, LANES, laneName } from '../i18n'
 import WrIcon from '../components/WrIcon.vue'
@@ -8,7 +9,7 @@ import BracketPicker from '../components/BracketPicker.vue'
 import TierView from './TierView.vue'
 
 const lane = ref(sessionStorage.getItem('wr-lane') || '')
-const q = ref('')
+const q = queryRef('q', '')
 watch(lane, l => sessionStorage.setItem('wr-lane', l))
 const pinned = computed(() => pins.value.map(s => db.champions.find(c => c.slug === s)).filter(Boolean))
 </script>

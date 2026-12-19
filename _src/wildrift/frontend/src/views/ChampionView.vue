@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { db, getJSON, pins, togglePin, champBy, lang, bracket } from '../store'
 import { t, LANES, laneName, wrClass, pct } from '../i18n'
@@ -19,7 +19,7 @@ import BracketPicker from '../components/BracketPicker.vue'
 import PopularBuilds from '../components/PopularBuilds.vue'
 import PatchBadge from '../components/PatchBadge.vue'
 import PatchHistory from '../components/PatchHistory.vue'
-import { runeTip, vTip, vItemTip } from '../tip'
+import { runeTip, spellTip, vTip, vItemTip } from '../tip'
 
 const route = useRoute(), router = useRouter()
 const raw = ref(null), err = ref(null)
@@ -30,6 +30,7 @@ watch(() => route.params.slug, async slug => {
 }, { immediate: true })
 // in Vietnamese, the wr-meta texts come from the translated copy (wmVi); a sentence not translated yet stays English
 const c = computed(() => (raw.value && lang.value === 'vi' && raw.value.wmVi ? { ...raw.value, wm: raw.value.wmVi } : raw.value))
+provide('skillChamp', c) // ability mentions in wr-meta text show the ability on hover (WmText)
 
 const w = computed(() => c.value?.wl || {})
 const lanes = computed(() => {
@@ -161,18 +162,18 @@ const srcNote = computed(() => ({
               <div v-if="(w.spells || []).length" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
                 <div class="eyebrow mb-2.5">{{ t('spells') }}</div>
                 <div class="flex gap-2">
-                  <WrIcon v-for="s in w.spells" :key="s.name" v-tip="{ title: s.name, icon: s.icon, text: s.desc }" :src="s.icon" :name="s.name" :size="48" class="cursor-help" />
+                  <WrIcon v-for="s in w.spells" :key="s.name" v-tip="spellTip(s)" :src="s.icon" :name="s.name" :size="48" class="cursor-help" />
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-[auto_auto_1fr]">
                 <div v-for="g in ['start', 'boots', 'core'].map(k => guide.find(x => x.k === k)).filter(Boolean)" :key="g.k" :class="g.k === 'core' && 'col-span-2 sm:col-span-1'" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
                   <div class="eyebrow mb-2.5 whitespace-nowrap">{{ t(g.k) }}</div>
-                  <div class="flex flex-wrap gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" v-item-tip="it" notitle :item="it" :size="48" /></div>
+                  <div class="flex flex-wrap gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" :size="48" /></div>
                 </div>
               </div>
               <div v-for="g in guide.filter(g => g.k === 'final')" :key="g.k" class="rounded-2xl border border-white/[0.05] bg-ink-800/40 p-3.5">
                 <div class="eyebrow mb-2.5">{{ t(g.k) }}</div>
-                <div class="grid grid-cols-6 gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" v-item-tip="it" notitle :item="it" fluid /></div>
+                <div class="grid grid-cols-6 gap-1.5"><ItemRef v-for="(it, i) in g.items" :key="i" :item="it" fluid /></div>
               </div>
             </div>
           </div>
@@ -185,13 +186,13 @@ const srcNote = computed(() => ({
 
         <PopularBuilds v-if="popular" id="s-popular" :data-toc="t('popTitle')" class="scroll-mt-20" :key="c.slug + popular.players" :data="popular" />
 
+        <WmCounterItems id="s-counteritems" :data-toc="t('counterItemsTitle')" class="scroll-mt-20" v-if="(c.wm?.counterItems || []).length" :rows="c.wm.counterItems" :name="c.name" />
+
         <WrcMatchups v-if="wrc" id="s-counters" :data-toc="t('wrcCounters')" class="scroll-mt-20" :key="c.slug" :data="wrc" />
 
         <ChinaTop v-if="china" id="s-china" :data-toc="t('chinaTop')" class="scroll-mt-20" :group="china" />
 
         <Abilities id="s-skills" :data-toc="t('abilities')" class="scroll-mt-20" :champ="c" :lane="lane" />
-
-        <WmCounterItems id="s-counteritems" :data-toc="t('counterItemsTitle')" class="scroll-mt-20" v-if="(c.wm?.counterItems || []).length" :rows="c.wm.counterItems" :name="c.name" />
 
         <WrcTips id="s-tips" :data-toc="t('wrcTips')" class="scroll-mt-20" v-if="wrc || c.wm" :key="c.slug" :data="wrc" :wm="c.wm" :lane="lane" :champ="c" />
 

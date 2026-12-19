@@ -1,3 +1,4 @@
+import { runeOf, spellOf, runeName, spellName } from './store'
 // One floating tooltip for the whole app (runes, spells): v-tip="{ title, icon, sub, text }".
 // Mouse: shows on hover. Touch: a tap shows it, a tap elsewhere or a scroll hides it.
 import { reactive } from 'vue'
@@ -45,26 +46,34 @@ export const vTip = {
 // tooltip content for a rune reference ({slug, name, icon}), filled from the rune registry
 import { db } from './store'
 export function runeTip(r) {
-  const x = (r.slug && db.runes?.[r.slug]) || Object.values(db.runes || {}).find(y => y.name === r.name) || {}
-  return { title: x.name || r.name, icon: x.icon || r.icon, sub: x.short || r.short, text: x.desc || r.desc }
+  const x = runeOf(r), vi = lang.value === 'vi'
+  return { title: runeName(r), icon: x.icon || r.icon, sub: (vi && x.shortVi) || x.short || r.short,
+    text: (vi && x.descVi) || x.desc || r.desc }
+}
+// a summoner spell; `note` is a guide's own line about it (wr-meta), shown instead of the generic text
+export function spellTip(s, note) {
+  const x = spellOf(s), vi = lang.value === 'vi'
+  return { title: spellName(s), icon: x.icon || s.icon, text: note || (vi && x.descVi) || s.desc || x.desc }
 }
 
 // Item hover card with "when to buy" (mouse only: on touch the tap opens the item page).
 // v-item-tip="{slug, name, icon}"; the item's page data is fetched once on first hover.
 import { whenOf, loadItem } from './itemWhen'
-import { itemName } from './store'
+import { itemName, lang } from './store'
 async function showItem(el) {
   const v = el._item
   if (!v?.slug) return
   current = el
   const doc = await loadItem(v.slug)
   if (current !== el || !doc) return
-  const w = whenOf(doc)
-  if (!w.summary.length && !w.buy.length && !w.avoid.length) return
+  let w = whenOf(doc)
+  // no "when to buy" for this item: a plain card with its name, cost and the wr-meta tip if there is one
+  if (!w.summary.length && !w.buy.length && !w.avoid.length) w = null
+  const plain = w ? '' : (doc.wmTip?.[lang.value === 'en' ? 'en' : 'vi'] || '')
   const r = el.getBoundingClientRect()
   const below = r.bottom + 340 < window.innerHeight || r.top < 360
   Object.assign(tip, { open: true, x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below,
-    title: itemName(doc), icon: doc.icon || v.icon || null, sub: doc.cost ? `${doc.cost}g` : '', text: '', when: w, top: r.top, bottom: r.bottom, l: r.left, r: r.right })
+    title: itemName(doc), icon: doc.icon || v.icon || null, sub: doc.cost ? `${doc.cost}g` : '', text: plain, when: w, top: r.top, bottom: r.bottom, l: r.left, r: r.right })
 }
 export const vItemTip = {
   mounted(el, b) {
@@ -80,4 +89,17 @@ export const vItemTip = {
     el.removeEventListener('pointerleave', el._ileave)
     if (current === el) hideTip()
   },
+}
+
+// tooltip content for one of a champion's abilities: key "Q", "E2", "(R)", "P"/"PASSIVE"; null when unknown (AA, spells...)
+const SK_LABEL = { passive: ['Nội tại', 'Passive'] }
+export function skillTip(champ, key) {
+  const k = String(key || '').toUpperCase().replace(/[()\s]/g, '')
+  const id = k.startsWith('P') ? 'passive' : 'QWER'.includes(k[0]) && k ? k[0].toLowerCase() : null
+  const sk = id && (champ?.wl?.skills || []).find(x => x.key === id)
+  if (!sk) return null
+  const vi = lang.value !== 'en'
+  const raw = (vi && sk.descVi) || sk.desc || ''
+  return { title: sk.name, icon: sk.icon, sub: SK_LABEL[id]?.[vi ? 0 : 1] || id.toUpperCase(),
+    text: raw.replace(/^\[[^\]]+\](,\s*\[[^\]]+\])*\s*\n?/, '') }
 }

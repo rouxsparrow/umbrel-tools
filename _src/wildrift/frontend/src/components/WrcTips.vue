@@ -8,6 +8,7 @@ import { t, laneName } from '../i18n'
 import { lang } from '../store'
 import WrIcon from './WrIcon.vue'
 import WmText from './WmText.vue'
+import { skillTip, vTip } from '../tip'
 
 const p = defineProps({ data: Object, wm: Object, lane: String, champ: Object })
 const wmLane = computed(() => p.wm?.lanes?.[p.lane] || Object.values(p.wm?.lanes || {})[0] || {})
@@ -62,7 +63,7 @@ const KEYCLS = { Q: 'text-sky-400', W: 'text-violet-400', E: 'text-emerald-400',
               <template v-for="(st, j) in cb.steps" :key="j">
                 <div class="flex w-12 flex-col items-center gap-1">
                   <span class="text-[0.625rem] text-mist-400">{{ j + 1 }}</span>
-                  <WrIcon :src="st.icon" :name="st.key" :size="40" />
+                  <WrIcon v-tip="skillTip(champ, st.key)" :src="st.icon" :name="st.key" :size="40" />
                   <span class="text-[0.6875rem] font-bold" :class="KEYCLS[st.key[0]] || 'text-mist-200'">{{ st.key }}</span>
                 </div>
                 <span v-if="j < cb.steps.length - 1" class="mt-7 text-hex-300/60">→</span>
@@ -100,7 +101,7 @@ const KEYCLS = { Q: 'text-sky-400', W: 'text-violet-400', E: 'text-emerald-400',
                 <template v-for="(st, j) in cb.steps" :key="j">
                   <div class="flex w-12 flex-col items-center gap-1">
                     <span class="text-[0.625rem] text-mist-400">{{ j + 1 }}</span>
-                    <WrIcon v-if="skillIcon[st] || cb.spellIcons?.[st]" :src="skillIcon[st]?.icon || cb.spellIcons[st]" :name="skillIcon[st]?.name || st" :size="40" :title="skillIcon[st]?.name || st" />
+                    <WrIcon v-if="skillIcon[st] || cb.spellIcons?.[st]" :src="skillIcon[st]?.icon || cb.spellIcons[st]" :name="skillIcon[st]?.name || st" :size="40" v-tip="skillTip(champ, st) || { title: st }" />
                     <span v-else class="grid h-10 w-10 place-items-center rounded-lg border border-white/10 bg-ink-900 text-base text-mist-300">{{ st === 'AA' ? '⚔' : st === 'Minion' ? '◆' : '•' }}</span>
                     <span class="text-[0.6875rem] font-bold" :class="KEYCLS[st] || 'text-mist-200'">{{ st === 'Minion' ? t('wrcMinion') : st }}</span>
                   </div>

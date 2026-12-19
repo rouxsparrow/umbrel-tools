@@ -25,7 +25,7 @@ const tipOf = x => (x.tip ? { title: x.spell ? x.name : itemName(x), icon: x.ico
         </div>
         <div class="flex flex-wrap gap-1.5">
           <template v-for="x in r.items" :key="x.name">
-            <ItemRef v-if="x.slug && !x.spell" v-tip="tipOf(x)" :notitle="!!x.tip" :item="x" :size="44" />
+            <ItemRef v-if="x.slug && !x.spell" v-tip="tipOf(x)" :notitle="!!x.tip" :notip="!!x.tip" :item="x" :size="44" />
             <WrIcon v-else v-tip="tipOf(x) || { title: x.name, icon: x.icon }" :src="x.icon" :name="x.name" :size="44" class="cursor-help" />
           </template>
         </div>

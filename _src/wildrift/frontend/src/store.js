@@ -36,6 +36,20 @@ export const db = reactive({ ready: false, error: null, items: [], champions: []
 export const itemBy = computed(() => Object.fromEntries(db.items.map(i => [i.slug, i])))
 export const champBy = computed(() => Object.fromEntries(db.champions.map(c => [c.slug, c])))
 // an item's name in the chosen language: the Vietnamese one from the wildriftcore translation when there is one
+// runes and summoner spells: the registry entry for any rune/spell object (by slug, icon file or name),
+// and its name in the chosen language (seed/runes_vi.json)
+const lookup = (by, r) => {
+  if (!r) return {}
+  if (r.slug && by[r.slug]) return by[r.slug]
+  const stem = (r.icon || '').split('/').pop().replace(/\.\w+$/, '')
+  if (stem && by[stem]) return by[stem]
+  const n = norm(r.name || '')
+  return Object.values(by).find(y => norm(y.name) === n) || {}
+}
+export const runeOf = r => lookup(db.runes || {}, r)
+export const spellOf = s => lookup(db.spells || {}, s)
+export const runeName = r => (lang.value === 'vi' && runeOf(r).nameVi) || r?.name || runeOf(r).name || ''
+export const spellName = s => (lang.value === 'vi' && spellOf(s).nameVi) || s?.name || spellOf(s).name || ''
 export const itemName = x => {
   const i = (x?.slug && itemBy.value[x.slug]) || x
   return (lang.value === 'vi' && i?.nameVi) || x?.name || i?.name || ''

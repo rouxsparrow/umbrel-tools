@@ -1,12 +1,13 @@
 <script setup>
 // Most used builds and item usage among the China top players seen over the last nights (ingest.popular_builds).
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { t, wrClass, pct } from '../i18n'
 import ItemRef from './ItemRef.vue'
 import WrBar from './WrBar.vue'
 
 const p = defineProps({ data: Object })
-const tab = ref('builds')
+const tab = queryRef('pop', 'builds')
 const fmt = d => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '')
 const note = computed(() => {
   const d = p.data

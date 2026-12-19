@@ -1,7 +1,9 @@
 <script setup>
+import { runeName } from '../store'
 import { runeTip, vTip } from '../tip'
 // wildriftcore named builds (Standard / Anti-tank / Safety ...) for one lane.
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { t, laneName } from '../i18n'
 import WrIcon from './WrIcon.vue'
 import ItemRef from './ItemRef.vue'
@@ -10,7 +12,7 @@ const p = defineProps({ data: Object, lane: String })
 const L = computed(() => p.data.lanes.find(x => x.lane === p.lane) || p.data.lanes[0])
 const VAR = { standard: 'text-gold-300 border-gold-500/40', 'anti-tank': 'text-loss border-loss/40', safety: 'text-hex-300 border-hex-400/40', sustain: 'text-win border-win/40',
   bruiser: 'text-loss border-loss/40', 'vs-ad': 'text-hex-300 border-hex-400/40', 'vs-ap': 'text-hex-300 border-hex-400/40', utility: 'text-win border-win/40', poke: 'text-gold-300 border-gold-500/40', engage: 'text-loss border-loss/40' }
-const vi = ref(0)
+const vi = queryRef('wv', 0)
 const variant = computed(() => L.value.variants[vi.value] || L.value.variants[0])
 // translated label for the usual kinds; the page's own title when a lane has two of one kind
 const label = (v) => {
@@ -81,7 +83,7 @@ const label = (v) => {
         <div class="space-y-1.5">
           <div v-for="(r, i) in data.runes" :key="r.name" class="flex items-start gap-2.5">
             <WrIcon v-tip="runeTip(r)" :src="r.icon" :name="r.name" :size="i ? 26 : 32" round class="cursor-help bg-transparent ring-0" />
-            <div class="text-xs"><b class="text-mist-100">{{ r.name }}</b> <span class="text-mist-400">— {{ r.why }}</span></div>
+            <div class="text-xs"><b class="text-mist-100">{{ runeName(r) }}</b> <span class="text-mist-400">— {{ r.why }}</span></div>
           </div>
         </div>
         <div v-if="data.sitRunes.length" class="mt-3 flex flex-wrap gap-2">

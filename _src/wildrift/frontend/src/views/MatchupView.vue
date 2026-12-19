@@ -186,7 +186,7 @@ const profile = computed(() => [
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <template v-for="x in r.items" :key="x.name">
-                  <ItemRef v-if="x.slug && !x.spell" v-tip="x.tip ? { title: itemName(x), icon: x.icon, text: x.tip } : null" :notitle="!!x.tip" :item="x" :size="40"
+                  <ItemRef v-if="x.slug && !x.spell" v-tip="x.tip ? { title: itemName(x), icon: x.icon, text: x.tip } : null" :notitle="!!x.tip" :notip="!!x.tip" :item="x" :size="40"
                     class="rounded-lg" :class="myItems.has(x.slug) && 'ring-2 ring-gold-500/60'" />
                   <WrIcon v-else v-tip="{ title: x.name, icon: x.icon, text: x.tip }" :src="x.icon" :name="x.name" :size="40" class="cursor-help" />
                 </template>

@@ -1,6 +1,7 @@
 <script setup>
 // Everything about one item: when to buy, strategy, stats, passives, recipe, who builds it, FAQ, patch history.
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { db, lang, itemBy, champBy, itemName, itemPins, toggleItemPin } from '../store'
 import PatchBadge from './PatchBadge.vue'
 import PatchHistory from './PatchHistory.vue'
@@ -31,7 +32,7 @@ const meta = computed(() => {
 })
 const refOf = s => { const x = itemBy.value[s.slug || s]; return x ? { slug: x.slug, name: x.name, icon: x.icon } : { slug: null, name: s.name || s } }
 const users = computed(() => it.value.users || [])
-const showAllUsers = ref(false)
+const showAllUsers = queryRef('users', false)
 const usersShown = computed(() => (showAllUsers.value ? users.value : users.value.slice(0, 8)))
 const maxPick = computed(() => Math.max(1, ...users.value.map(u => u.pick)))
 const related = computed(() => {

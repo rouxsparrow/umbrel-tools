@@ -1,11 +1,12 @@
 <script setup>
 // wildriftcore counters and duo synergies, in one panel with two tabs.
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { t } from '../i18n'
 import WrIcon from './WrIcon.vue'
 
 const p = defineProps({ data: Object })
-const tab = ref('counters')
+const tab = queryRef('mu', 'counters')
 const TIERS = [['hard', 'wrcHard', 'text-loss'], ['unfavorable', 'wrcUnfav', 'text-loss/80'], ['skill', 'wrcSkill', 'text-mist-300'], ['favorable', 'wrcFav', 'text-win']]
 const groups = computed(() => TIERS.map(([k, l, cls]) => ({ k, l, cls, list: p.data.counters.list.filter(x => x.tier === k) })).filter(g => g.list.length))
 const open = ref(null)

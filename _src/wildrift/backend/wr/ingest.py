@@ -290,6 +290,14 @@ def build_champions(champs, items, match_item):
     rune_by = {norm(r["name"]): r for r in runes.values()}
     spell_by = {norm(s["name"]): s for s in spells.values()}
     rune_layout = add_rune_board(runes, rune_by, wl_by)
+    # Vietnamese names and texts for runes and summoner spells (seed/runes_vi.json, translated by hand)
+    rv = load("runes_vi.json", {}, seed=True)
+    for slug, t in (rv.get("runes") or {}).items():
+        if slug in runes:
+            runes[slug].update({k + "Vi": v for k, v in t.items() if v})
+    for slug, t in (rv.get("spells") or {}).items():
+        if slug in spells:
+            spells[slug].update({"nameVi": t["name"], "descVi": t["desc"], "desc": spells[slug].get("desc") or t.get("descEn")})
 
     champ_by = {}
     for c in champs:

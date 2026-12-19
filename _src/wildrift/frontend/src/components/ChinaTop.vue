@@ -1,13 +1,14 @@
 <script setup>
-import { runeTip, vTip } from '../tip'
+import { runeTip, spellTip, vTip } from '../tip'
 // Top players of this champion on the Chinese ranking (wildlegends scanner): items, runes, spells.
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { t, wrClass, pct } from '../i18n'
 import WrIcon from './WrIcon.vue'
 import ItemRef from './ItemRef.vue'
 
 const p = defineProps({ group: Object })
-const all = ref(false)
+const all = queryRef('ctall', false)
 const rows = computed(() => (all.value ? p.group.players : p.group.players.slice(0, 8)))
 const read = computed(() => (p.group.read ? new Date(p.group.read).toLocaleString() : ''))
 </script>
@@ -37,7 +38,7 @@ const read = computed(() => (p.group.read ? new Date(p.group.read).toLocaleStrin
           </div>
         </div>
         <div class="order-last col-start-2 flex items-center gap-1 sm:col-start-auto sm:justify-self-end">
-          <WrIcon v-for="s in pl.spells" :key="s.name" v-tip="{ title: s.name, icon: s.icon }" :src="s.icon" :name="s.name" :size="22" class="rounded-md" />
+          <WrIcon v-for="s in pl.spells" :key="s.name" v-tip="spellTip(s)" :src="s.icon" :name="s.name" :size="22" class="rounded-md" />
           <span class="mx-1 h-5 w-px bg-white/10"></span>
           <WrIcon v-for="(r, i) in pl.runes" :key="r.name" v-tip="runeTip(r)" :src="r.icon" :name="r.name" :size="i ? 18 : 24" round class="cursor-help bg-transparent ring-0" />
         </div>

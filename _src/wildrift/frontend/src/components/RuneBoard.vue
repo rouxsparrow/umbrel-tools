@@ -4,7 +4,7 @@
 import { computed } from 'vue'
 import { db, norm } from '../store'
 import { t } from '../i18n'
-import { vTip } from '../tip'
+import { runeTip, vTip } from '../tip'
 
 const p = defineProps({ runes: { type: Array, default: () => [] } })
 
@@ -12,7 +12,7 @@ const byName = computed(() => Object.fromEntries(Object.values(db.runes || {}).m
 const chosen = computed(() => new Set(p.runes.map(r => r.slug || byName.value[norm(r.name)]).filter(Boolean)))
 const L = computed(() => db.runeLayout)
 const info = s => db.runes?.[s] || { name: s }
-const tipOf = s => { const r = info(s); return { title: r.name, icon: r.icon, sub: r.short, text: r.desc } }
+const tipOf = s => runeTip(info(s))
 
 const trees = computed(() => {
   if (!L.value) return []

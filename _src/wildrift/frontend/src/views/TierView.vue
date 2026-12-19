@@ -1,6 +1,7 @@
 <script setup>
 // wr-meta tier list: every champion's tier per lane, for the rank bracket picked (shared with the other pages).
 import { computed, ref } from 'vue'
+import { queryRef } from '../queryRef'
 import { useRoute, useRouter } from 'vue-router'
 import { db, bracket, lang, norm } from '../store'
 import { t, LANES, laneName, wrClass } from '../i18n'
@@ -15,7 +16,7 @@ const route = useRoute(), router = useRouter()
 const lane = computed(() => props.embedded ? (props.laneProp || 'all') : (LANES.includes(route.query.lane) ? route.query.lane : 'all'))
 const setLane = l => router.replace({ query: { ...route.query, lane: l === 'all' ? undefined : l } })
 const TIERS = ['S+', 'S', 'A', 'B']
-const sortBy = ref('score')
+const sortBy = queryRef('sort', 'score')
 
 const rows = computed(() => {
   const out = []
